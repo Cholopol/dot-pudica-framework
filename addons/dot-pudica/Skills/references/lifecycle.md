@@ -10,7 +10,7 @@ Lookup table for the view lifecycle: the exact step order of `InitializeView` / 
 
 Emitted by `AppendLifecycleMembers`. Executes in this exact order:
 
-1. `[Inject]` service assignment — each writable `[Inject]` member is resolved from `AppContext.Current.Services` and assigned.
+1. `[Inject]` service assignment — `GetServices()` walks to the nearest `IServiceHost` once, then each writable `[Inject]` member is resolved from that provider and assigned. ViewModel constructor dependencies use the same provider.
 2. `OnViewReady()` — ViewModel does not exist yet; build the UI here.
 3. `SetViewModel(CreateViewModel(), Ownership)` — VM created via `CreateViewModel()` (user `[ViewModelFactory]` method if declared, else `new`), ownership from the attribute (`Owned` default, or the declared `Ownership`).
 4. `DotPudicaInitialize()` — runs `CaptureUiContext()` (validates the Godot main thread: throws "DotPudica bindings must be initialized on the Godot main thread" if called off-thread; idempotent for reuse) then `__DotPudicaInitializeBindingsCore()` (executes all declared bindings: `[BindTo]` / `[BindCommand]` / `[ItemsSource]`).
@@ -71,5 +71,5 @@ public override void _ExitTree() => DisposeView();   // or RecycleView() when Po
 
 ## 4. Sequencing reminders
 
-- `AppContext.Current` throws "AppContext is not initialized, please call new AppContext().Initialize() first" unless `Initialize()` has completed. Any `Show` / `ShowPooled` call and any `SceneContextHost` entering the tree require `AppContext.Initialize` to have finished first.
+- `GetServices()` throws "No IServiceHost found above ..." unless the node is under a host whose `Initialize` has finished. Call `AppContext.Initialize` from the bootstrap `_EnterTree` before children enter. Any `SceneContextHost` entering the tree requires that provider to be ready. Open windows from the bootstrap `_Ready`: a child added during the parent's `_EnterTree` does not run `_Ready` until the parent returns, and `OnShow` would run before `OnViewReady`. A node resolves services only while it is inside the tree; moving it under another host does not retarget services already assigned until the next `_Ready`.
 - `ConfigurePool<TWindow>(maxSize)` must be called before `ShowPooled<TWindow>()` — `ShowPooled` throws "No window pool configured for ...; call ConfigurePool first." (`GodotWindowManager`).

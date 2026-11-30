@@ -3,11 +3,6 @@ using System.Collections.Specialized;
 
 namespace DotPudica.Core.Binding;
 
-/// <summary>
-/// Visible-window binding—unlike <see cref="CollectionBinding"/>, which creates one node per source item.
-/// Source must not mutate concurrently with target refreshes; worker-thread changes need their own sync.
-/// Source-path rebindings are marshalled onto the UI dispatcher before the list is read.
-/// </summary>
 public sealed class VirtualizedCollectionBinding : IDisposable, IBinding
 {
     private readonly IBindingPath _sourcePath;

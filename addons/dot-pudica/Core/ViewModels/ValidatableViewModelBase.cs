@@ -2,9 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace DotPudica.Core.ViewModels;
 
-/// <summary>
-/// ObservableValidator base. Dispose unregisters both messengers (ALC unload safety).
-/// </summary>
 public abstract class ValidatableViewModelBase : CommunityToolkit.Mvvm.ComponentModel.ObservableValidator, IDisposable
 {
     private bool _disposed;

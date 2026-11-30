@@ -14,7 +14,7 @@ Take a new Godot .NET project with no framework presence and turn it into a runn
 Use this workflow when the user says:
 
 - "New project" / "start a Godot project with DotPudica" / "integrate the framework".
-- The project has no bootstrap yet — no `GameBootstrap`, `AppContext.Current` is not accessible, "framework not set up".
+- The project has no bootstrap yet — no `GameBootstrap` implementing `IServiceHost`, "framework not set up".
 - The DotPudica plugin does not work — enabling it fails to inject the csproj block.
 - A task states the project is "not set up" with DotPudica, even if it already has other framework code present.
 
@@ -26,7 +26,7 @@ Execute the nodes in order; close each node's acceptance point before advancing.
 
 - **N1 — Environment check** (deliverable: confirmed environment; invokes no skill): verify Godot 4.7.x .NET editor and .NET 8 SDK are installed and `dotnet build` runs in the project directory. Acceptance: a Godot C# project with `project.godot` + `.csproj` exists and `dotnet --version` reports 8.x.
 - **N2 — Integrate the addon** (deliverable: plugin enabled; invokes `capabilities/dotpudica-bootstrap`): copy `addons/dot-pudica` into the project root and enable the plugin (Project Settings → Plugins → DotPudica). Acceptance: the `.csproj` now contains the `<!-- DotPudica:Begin -->` ... `<!-- DotPudica:End -->` block (checked with `Select-String "DotPudica:Begin"`).
-- **N3 — Write the bootstrap** (deliverable: `GameBootstrap` class; invokes `capabilities/dotpudica-bootstrap`): a node on the main scene's resident branch calling `AppContext.Initialize` once, `Dispose` on exit, with an optional `GodotWindowManager` child node. Acceptance: `Initialize` runs exactly once per process and `AppContext.Current` is accessible.
+- **N3 — Write the bootstrap** (deliverable: `GameBootstrap` class; invokes `capabilities/dotpudica-bootstrap`): a node on the main scene's resident branch calling `AppContext.Initialize` once, `Dispose` on exit, with an optional `GodotWindowManager` child node. Acceptance: `Initialize` runs from `_EnterTree` exactly once per `AppContext`, and the bootstrap node implements `IServiceHost`.
 - **N4 — Minimal page loop** (deliverable: one page; invokes `capabilities/dotpudica-view`): one ViewModel + one `[DotPudicaView]` View with the two lifecycle lines and every `[Export]` binding field assigned in the scene. Acceptance: `dotnet build` reports zero DOTPUDICA diagnostics.
 - **N5 — Build verification + run check** (deliverable: zero-diagnostic build; invokes `capabilities/dotpudica-verify`): run the runtime checklist. Acceptance: the page shows its initial value (e.g. the Label bound to the ViewModel's initial string) on launch.
 
@@ -41,7 +41,7 @@ The workflow is complete when all of these hold:
 
 - `dotnet build` completes with zero DOTPUDICA diagnostics.
 - Running the project shows the first page with its initial value displayed.
-- `AppContext.Current` is accessible and `AppContext.Current.Services` resolves.
+- `GetServices()` on a child of the bootstrap returns the provider built by `Initialize`.
 
 ## Failure branches
 

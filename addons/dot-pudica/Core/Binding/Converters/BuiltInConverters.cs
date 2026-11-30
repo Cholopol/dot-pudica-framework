@@ -17,7 +17,6 @@ public class BoolNegateConverter : IValueConverter, IValueConverter<bool, bool>
     bool IValueConverter<bool, bool>.ConvertBack(bool value) => !value;
 }
 
-/// <summary>Named pass-through for Godot <c>Visible</c> (already bool).</summary>
 public class BoolToVisibilityConverter : IValueConverter, IValueConverter<bool, bool>
 {
     public static readonly BoolToVisibilityConverter Instance = new();
@@ -50,7 +49,6 @@ public class IntToStringConverter : IValueConverter, IValueConverter<int, string
         => int.TryParse(value, out var result) ? result : 0;
 }
 
-/// <summary>Formats with fixed two decimal places.</summary>
 public class FloatToStringConverter : IValueConverter, IValueConverter<float, string>
 {
     public static readonly FloatToStringConverter Instance = new();
@@ -71,10 +69,6 @@ public class FloatToStringConverter : IValueConverter, IValueConverter<float, st
         => float.TryParse(value, out var result) ? result : 0f;
 }
 
-/// <summary>
-/// Non-nullable <c>object</c>/<c>string</c> typed sides match typical VM property types for BindProperty;
-/// null is still handled on the untyped path.
-/// </summary>
 public class ObjectToStringConverter : IValueConverter, IValueConverter<object, string>
 {
     public static readonly ObjectToStringConverter Instance = new();
@@ -92,9 +86,6 @@ public class ObjectToStringConverter : IValueConverter, IValueConverter<object, 
         => value;
 }
 
-/// <summary>
-/// Non-null/non-whitespace → true. Non-nullable typed sides match typical VM property types for BindProperty.
-/// </summary>
 public class StringToBoolConverter : IValueConverter, IValueConverter<string, bool>
 {
     public static readonly StringToBoolConverter Instance = new();

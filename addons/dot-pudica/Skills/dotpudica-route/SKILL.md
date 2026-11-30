@@ -12,7 +12,7 @@ Single entry point for the whole DotPudica skill set. Its product is a **task gr
 ```text
 Task: "confirm dialog must show the current user name"
  1. dotpudica-bootstrap (check) — confirm AppContext.Initialize completed
-    checkpoint: AppContext.Current.Services resolves the user service
+    checkpoint: GetServices() on a node under the bootstrap resolves the user service
  2. dotpudica-windows — window type + scene path + bundle payload
     checkpoint: window opens and shows the bundle data
  3. dotpudica-verify — build + runtime checkpoints

@@ -5,11 +5,6 @@ using System.Collections.Specialized;
 
 namespace DotPudica.Core.Binding;
 
-/// <summary>
-/// Thread contract: bound ObservableCollections may only be mutated on the UI thread.
-/// Source-path rebinding and Reset snapshots run on the UI dispatcher; the source must
-/// still avoid concurrent modification with UI sync.
-/// </summary>
 public class CollectionBinding : IDisposable, IBinding
 {
     private readonly IBindingPath _sourcePath;
@@ -141,7 +136,6 @@ public class CollectionBinding : IDisposable, IBinding
             case NotifyCollectionChangedAction.Remove:
                 if (e.OldItems is not null)
                 {
-                    // Reverse order keeps indices stable while removing a contiguous range.
                     var startIndex = e.OldStartingIndex < 0 ? 0 : e.OldStartingIndex;
                     for (int i = e.OldItems.Count - 1; i >= 0; i--)
                         _targetProxy.RemoveAt(startIndex + i);

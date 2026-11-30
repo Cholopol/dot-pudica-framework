@@ -13,7 +13,7 @@ Build a page, panel, menu, or list as a `[DotPudicaView]` partial class bound to
 
 Preconditions:
 
-- Bootstrap is done: `AppContext.Initialize` has completed (otherwise run `dotpudica-bootstrap` first). Views resolve `[Inject]` services from `AppContext.Current.Services`.
+- Bootstrap is done: `AppContext.Initialize` has completed on an `IServiceHost` (otherwise run `dotpudica-bootstrap` first). Views resolve `[Inject]` services with `GetServices()` from the nearest host. The view must be in that host's subtree before `_Ready`.
 - Godot 4.7.x .NET project with the DotPudica csproj block injected (see `dotpudica-bootstrap`).
 
 Valid input states:

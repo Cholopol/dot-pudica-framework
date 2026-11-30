@@ -11,7 +11,6 @@ Source: `addons/dot-pudica/Godot/AppContext.cs` (`DotPudica.Godot`). Process-wid
 ```csharp
 public sealed class AppContext : IDisposable
 {
-    public static AppContext Current { get; }               // throws if not initialized
     public IServiceProvider Services { get; }               // root provider; scene scopes derive from it
     public GodotWindowManager WindowManager { get; }        // throws if windowManagerNode was not passed
 
@@ -20,17 +19,31 @@ public sealed class AppContext : IDisposable
         GodotWindowManager? windowManagerNode = null);
 
     public void Dispose();
-    internal static void ResetForUnload();                  // ALC unload only
 }
 ```
 
 Constraints:
 
-- `Current` throws `InvalidOperationException` ("AppContext is not initialized, please call new AppContext().Initialize() first") until `Initialize()` completes. Every `Show`/`ShowPooled` and any `SceneContextHost` entering the tree depends on it.
-- `Initialize` registers the `AppContext` itself as a singleton and (when `windowManagerNode != null`) the manager as `IWindowManager` singleton, then runs user `configureServices`.
-- Calling `Initialize` a second time throws ("AppContext can only be initialized once until disposed or ALC unload resets it.").
-- `Dispose` is idempotent: clears the window manager, nulls statics, resets `FrameworkRuntime`. A new `AppContext` can be initialized afterwards.
+- There is no static `Current`. The bootstrap node that owns the `AppContext` implements `IServiceHost` and exposes `Services`. Nodes resolve services with `GetServices()`, which walks this node and its parents for the nearest `IServiceHost`.
+- Call `Initialize` from the host's `_EnterTree`, before children enter the tree. Godot runs a parent's `_EnterTree` before its children.
+- `Initialize` registers the `AppContext` itself as a singleton and (when `windowManagerNode != null`) the manager as `IWindowManager` singleton, then runs user `configureServices`. Pass `windowManagerNode` whenever views resolve `IWindowManager`.
+- Calling `Initialize` a second time throws ("AppContext can only be initialized once until disposed.").
+- `Dispose` is idempotent: clears the window manager, disposes the provider, resets `FrameworkRuntime`. A new `AppContext` can be initialized afterwards.
 - `WindowManager` throws if `Initialize` was called without `windowManagerNode`.
+
+```csharp
+public interface IServiceHost
+{
+    IServiceProvider Services { get; }
+}
+
+public static class NodeServiceExtensions
+{
+    public static IServiceProvider GetServices(this Node node);
+}
+```
+
+`GetServices` includes the node itself, then each parent. It throws `InvalidOperationException` ("No IServiceHost found above ...") when the node is outside a host subtree. Call it only after the node has entered the tree.
 
 Related skill: dotpudica-bootstrap (project integration, csproj injection check, AppContext bootstrapping).
 
@@ -39,16 +52,17 @@ Related skill: dotpudica-bootstrap (project integration, csproj injection check,
 Source: `addons/dot-pudica/Godot/SceneContextHost.cs` (`DotPudica.Godot`). Attach manually to a scene root; creates the scene DI scope and the scene operation scope on entering the tree and disposes them on leaving.
 
 ```csharp
-public partial class SceneContextHost : Node
+public partial class SceneContextHost : Node, IServiceHost
 {
     public ISceneScope Scope { get; }             // throws before entering the tree
     public SceneOperationScope Operations { get; } // throws before entering the tree
+    public IServiceProvider Services { get; }     // Scope.Services; nearest host for the subtree
 }
 ```
 
 Constraints:
 
-- `_EnterTree` builds the scope from `AppContext.Current.Services` (via `SceneScope.Create`) and creates `Operations`; requires `AppContext.Initialize` to have finished.
+- `_EnterTree` builds the scope from the parent host (`GetParent().GetServices()`, via `SceneScope.Create`) and creates `Operations`. The parent must already be an `IServiceHost` whose provider is ready, so the bootstrap calls `Initialize` in its own `_EnterTree`. Nested hosts resolve from the nearest one.
 - `_ExitTree` disposes `Operations` first, then `Scope` — Godot guarantees child `_ExitTree` runs before parent `_ExitTree`, so views release before the scope goes away.
 - Accessing `Scope` / `Operations` before the node entered the tree throws `InvalidOperationException`.
 

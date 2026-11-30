@@ -172,10 +172,6 @@ public class CheckBoxProxy : ITypedTargetProxy<bool>, ITargetProxy
     }
 }
 
-/// <summary>
-/// Min/Max/Value are all written through <see cref="GodotRangeBinding"/> for coordinated updates.
-/// Two-way binding only on <see cref="RangeBindingProperty.Value"/>.
-/// </summary>
 public class SpinBoxProxy : ITypedTargetProxy<double>, ITargetProxy
 {
     private readonly SpinBox _spinBox;
@@ -224,10 +220,6 @@ public class SpinBoxProxy : ITypedTargetProxy<double>, ITargetProxy
     }
 }
 
-/// <summary>
-/// Min/Max/Value are all written through <see cref="GodotRangeBinding"/> for coordinated updates.
-/// Two-way binding only on <see cref="RangeBindingProperty.Value"/>.
-/// </summary>
 public class SliderProxy : ITypedTargetProxy<double>, ITargetProxy
 {
     private readonly Slider _slider;
@@ -317,9 +309,6 @@ public class OptionButtonProxy : ITypedTargetProxy<int>, ITargetProxy
     }
 }
 
-/// <summary>
-/// Default OneWay; Min/Max/Value coordinated through <see cref="GodotRangeBinding"/>.
-/// </summary>
 public class ProgressBarProxy : ITypedTargetProxy<double>, ITargetProxy
 {
     private readonly ProgressBar _progressBar;

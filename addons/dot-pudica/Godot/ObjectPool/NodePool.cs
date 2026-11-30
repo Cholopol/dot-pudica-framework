@@ -12,11 +12,15 @@ public class NodeFactory<T> : IObjectFactory<T> where T : Node, new()
     public bool Validate(T obj) => GodotObject.IsInstanceValid(obj);
 
     public void Destroy(T obj) => obj.QueueFree();
+
+    public void Release(T obj)
+    {
+        if (!GodotObject.IsInstanceValid(obj))
+            return;
+        obj.Free();
+    }
 }
 
-/// <summary>
-/// Instantiates via <see cref="PackedScene"/>. For nodes that frequently enter and leave the scene.
-/// </summary>
 public class SceneFactory<T> : IObjectFactory<T> where T : Node
 {
     private readonly PackedScene _scene;
@@ -39,12 +43,15 @@ public class SceneFactory<T> : IObjectFactory<T> where T : Node
     public bool Validate(T obj) => GodotObject.IsInstanceValid(obj);
 
     public void Destroy(T obj) => obj.QueueFree();
+
+    public void Release(T obj)
+    {
+        if (!GodotObject.IsInstanceValid(obj))
+            return;
+        obj.Free();
+    }
 }
 
-/// <summary>
-/// Godot-side object pool facade: wraps Core's <see cref="ObjectPool{T}"/> with Node/Scene factories.
-/// The pool algorithm lives in <c>DotPudica.Core.ObjectPool</c>; this class only handles Node creation, tree removal, validation, and QueueFree.
-/// </summary>
 public static class NodePool
 {
     public static IObjectPool<Node> Create(PackedScene scene, int maxSize)

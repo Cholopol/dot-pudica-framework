@@ -86,7 +86,6 @@ internal static class Constants
         "Range"
     ];
 
-    // Built-in proxies ignore Target= by control type; unsupported targets fall back to DelegateTargetProxy.
     public static readonly Dictionary<string, string[]> BuiltInProxySupportedTargets
         = new(System.StringComparer.Ordinal)
         {

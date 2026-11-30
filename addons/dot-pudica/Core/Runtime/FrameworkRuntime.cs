@@ -1,26 +1,21 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using System.Text.Json;
 using DotPudica.Core.Binding;
 using DotPudica.Core.Logging;
 using DotPudica.Core.Messaging;
-using DotPudica.Core.Services;
 
 namespace DotPudica.Core.Runtime;
 
-/// <summary>
-/// Clears Core static roots when Godot unloads the collectible ALC
-/// (play-start reload and play-stop unload; see godotengine/godot#78513).
-/// </summary>
 public static class FrameworkRuntime
 {
     private static readonly object Gate = new();
     private static Action? _hostUnloadHandlers;
     private static bool _unloadHookRegistered;
 
-    /// <summary>
-    /// Extra host cleanup (e.g. Godot proxy factories). Runs during <see cref="Reset"/> and ALC <c>Unloading</c>.
-    /// </summary>
+    /// <summary>Extra host cleanup (e.g. Godot proxy factories).</summary>
     public static void RegisterHostUnloadHandler(Action handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
@@ -31,21 +26,41 @@ public static class FrameworkRuntime
         }
     }
 
-    /// <summary>
-    /// Reset messengers, converter cache, logging, and the service locator.
-    /// Idempotent; also invoked automatically on ALC unload.
-    /// </summary>
+    /// <summary>Reset messengers, converter cache, and logging.</summary>
     public static void Reset()
     {
         MessageBus.Reset();
         ConverterRegistry.Clear();
         LogManager.Reset();
-        ServiceLocator.Reset();
 
         Action? hosts;
         lock (Gate)
             hosts = _hostUnloadHandlers;
         hosts?.Invoke();
+        ClearJsonSerializerCache();
+    }
+
+    [UnconditionalSuppressMessage(
+        "Trimming",
+        "IL2026:RequiresUnreferencedCode",
+        Justification = "ClearCache is an optional runtime helper; missing members are skipped.")]
+    [UnconditionalSuppressMessage(
+        "Trimming",
+        "IL2075:UnrecognizedReflectionPattern",
+        Justification = "The helper type name is a documented System.Text.Json implementation detail.")]
+    private static void ClearJsonSerializerCache()
+    {
+        var type = typeof(JsonSerializerOptions).Assembly.GetType("System.Text.Json.JsonSerializerOptionsUpdateHandler");
+        var clear = type?.GetMethod("ClearCache", BindingFlags.Public | BindingFlags.Static);
+        if (clear == null)
+            return;
+        try
+        {
+            clear.Invoke(null, new object?[] { null });
+        }
+        catch
+        {
+        }
     }
 
     [ModuleInitializer]

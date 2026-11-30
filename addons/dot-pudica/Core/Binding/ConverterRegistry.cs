@@ -2,9 +2,6 @@ using System.Collections.Concurrent;
 
 namespace DotPudica.Core.Binding;
 
-/// <summary>
-/// Manual converter instance registry. Generated code should reference converter singletons directly to avoid reflection activation.
-/// </summary>
 public static class ConverterRegistry
 {
     private static readonly ConcurrentDictionary<Type, object> _cache = new();

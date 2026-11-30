@@ -8,12 +8,8 @@ using Godot;
 
 namespace DotPudica.Godot.Binding.ControlProxies;
 
-/// <summary>
-/// When the item template root implements this, ContainerItemsProxy sets the data item on instantiate.
-/// </summary>
 public interface IItemsControlItem
 {
-    /// <summary>The currently bound data item. The implementor should refresh its own UI when set.</summary>
     object? DataContext { get; set; }
 }
 
@@ -22,10 +18,6 @@ public interface IItemsControlItemCommand
     ICommand? ItemCommand { get; set; }
 }
 
-/// <summary>
-/// Maps ObservableCollection mutations to AddChild / RemoveChild / MoveChild.
-/// Container child order determines display order.
-/// </summary>
 public sealed class ContainerItemsProxy : IItemsTargetProxy
 {
     private readonly Container _container;
@@ -53,7 +45,6 @@ public sealed class ContainerItemsProxy : IItemsTargetProxy
         if (node is null)
             throw new InvalidOperationException("PackedScene.Instantiate returned null, cannot create item node.");
 
-        // Container child order determines display order.
         _container.AddChild(node);
         _instantiated.Insert(index, node);
         _container.MoveChild(node, index);

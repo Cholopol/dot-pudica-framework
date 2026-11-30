@@ -2,10 +2,6 @@ using System;
 
 namespace DotPudica.Core.Binding;
 
-/// <summary>
-/// Version-stamp + coalesce: many writers → one consumer channel; keeps the latest snapshot and merges duplicate posts.
-/// Interlocked for cross-thread safety; consumers run on the UI thread.
-/// </summary>
 internal sealed class UiDispatchCoalescer
 {
     private long _version;
@@ -23,10 +19,7 @@ internal sealed class UiDispatchCoalescer
 
         public void Stamp(long version) => Interlocked.Exchange(ref _version, version);
 
-        /// <summary>
-        /// CAS: returns false if already stamped with <paramref name="version"/> (skip duplicate schedule);
-        /// otherwise writes and returns true. Used by virtualized refresh.
-        /// </summary>
+        /// <summary>CAS: returns false if already stamped with <paramref name="version"/> (skip duplicate schedule); otherwise writes and returns true.</summary>
         public bool TryStampIfNew(long version)
         {
             while (true)

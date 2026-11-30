@@ -321,6 +321,21 @@ public sealed class BindingGenerator : IIncrementalGenerator
         }
     }
 
+    private static ISymbol? FindMember(ITypeSymbol type, string name, bool preferEvent)
+    {
+        for (ITypeSymbol? current = type; current != null; current = current.BaseType)
+        {
+            ISymbol? member = null;
+            if (preferEvent)
+                member = current.GetMembers(name).OfType<IEventSymbol>().FirstOrDefault();
+            member ??= current.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault(p => p.GetMethod is not null);
+            member ??= current.GetMembers(name).OfType<IFieldSymbol>().FirstOrDefault(f => !f.IsConst);
+            if (member != null)
+                return member;
+        }
+        return null;
+    }
+
     private static List<ISymbol>? ResolveEventPath(
         INamedTypeSymbol viewModelSymbol,
         string eventPath,
@@ -337,21 +352,7 @@ public sealed class BindingGenerator : IIncrementalGenerator
 
             var segment = segments[i];
             var isLast = i == segments.Length - 1;
-            ISymbol? member = null;
-
-            if (isLast)
-            {
-                member = currentType.GetMembers(segment)
-                    .OfType<IEventSymbol>()
-                    .FirstOrDefault() as ISymbol;
-            }
-
-            member ??= currentType.GetMembers(segment)
-                .OfType<IPropertySymbol>()
-                .FirstOrDefault(p => p.GetMethod is not null) as ISymbol
-                ?? currentType.GetMembers(segment)
-                    .OfType<IFieldSymbol>()
-                    .FirstOrDefault(f => !f.IsConst) as ISymbol;
+            var member = FindMember(currentType, segment, isLast);
 
             if (member is null)
                 return null;
@@ -387,7 +388,6 @@ public sealed class BindingGenerator : IIncrementalGenerator
 
         for (var i = 0; i < invoke.Parameters.Length; i++)
         {
-            // Contravariance: the handler parameter must accept every value the event may deliver.
             if (!IsAssignableTo(invoke.Parameters[i].Type, handler.Parameters[i].Type))
                 return false;
         }
@@ -416,7 +416,7 @@ public sealed class BindingGenerator : IIncrementalGenerator
             if (parameter.Type.TypeKind != TypeKind.Interface)
                 return;
 
-            args.Add($"__DotPudicaResolveService<{parameter.Type.ToDisplayString()}>()");
+            args.Add($"__services.GetRequiredService<{parameter.Type.ToDisplayString()}>()");
         }
 
         info.ViewModelConstructorArgs = string.Join(", ", args);
@@ -431,7 +431,7 @@ public sealed class BindingGenerator : IIncrementalGenerator
         Compilation compilation)
     {
         var controlTypeName = controlTypeSymbol?.Name ?? "";
-        var controlTypeFullName = controlTypeSymbol?.ToDisplayString() ?? "";
+        var controlTypeFullName = controlTypeSymbol?.ForCode() ?? "";
         var location = targetMember.Locations.FirstOrDefault();
 
         var bindToAttr = GetAttribute(targetMember, Constants.BindToAttributeFull);
@@ -522,7 +522,6 @@ public sealed class BindingGenerator : IIncrementalGenerator
             .Any(m => !m.IsImplicitlyDeclared && m.Parameters.Length == 0);
     }
 
-    // Godot only dispatches virtual overrides declared in user source; lifecycle hooks must call InitializeView/DisposeView/RecycleView from those overrides.
     private static bool CallsMethod(INamedTypeSymbol classSymbol, string methodName, string calledMethodName)
     {
         return classSymbol.GetMembers(methodName)
@@ -801,7 +800,6 @@ public sealed class BindingGenerator : IIncrementalGenerator
 
         var finalMember = commandMembers[commandMembers.Count - 1];
 
-        // Special case for [RelayCommand] methods: the generated command type always implements ICommand
         if (finalMember is IMethodSymbol method
             && method.GetAttributes()
                 .Any(a => a.AttributeClass?.ToDisplayString() == RelayCommandAttributeFull))
@@ -924,13 +922,9 @@ public sealed class BindingGenerator : IIncrementalGenerator
                     .OfType<IFieldSymbol>()
                     .FirstOrDefault(f => !f.IsConst) as ISymbol;
 
-            // Cross-generator visibility fallback: CommunityToolkit.Mvvm [ObservableProperty]
-            // Generated properties may not be visible in the current generator; inferred via field attributes.
             if (member is null)
                 member = FindObservablePropertyMember(currentType, segment);
 
-            // Cross-generator visibility fallback: CommunityToolkit.Mvvm [RelayCommand]
-            // Generated command properties may not be visible in the current generator; inferred via method attributes.
             if (member is null)
                 member = FindRelayCommandMember(currentType, segment);
 
@@ -1252,7 +1246,6 @@ public sealed class BindingGenerator : IIncrementalGenerator
                 continue;
             }
 
-            // Special case for [RelayCommand] methods: type is already set to ICommand, skip ImplementsICommand check
             var finalMember = c.CommandPathMembers[c.CommandPathMembers.Count - 1];
             if (finalMember is IMethodSymbol)
                 continue;
@@ -1623,13 +1616,16 @@ public sealed class BindingGenerator : IIncrementalGenerator
         return sb.ToString();
     }
 
-    private static void AppendInitializeViewCore(StringBuilder sb, ViewClassInfo view)
+    private static void AppendInitializeViewCore(StringBuilder sb, ViewClassInfo view, bool includeConstructorServices)
     {
+        if (HasWritableInjections(view) || (includeConstructorServices && NeedsConstructorServices(view)))
+            sb.AppendLine("        var __services = DotPudica.Godot.NodeServiceExtensions.GetServices(this);");
+
         foreach (var injection in view.Injections)
         {
             if (!injection.IsWritable)
                 continue;
-            sb.Append("        ").Append(injection.MemberName).Append(" = __DotPudicaResolveService<")
+            sb.Append("        ").Append(injection.MemberName).Append(" = __services.GetRequiredService<")
                 .Append(injection.TypeDisplay).AppendLine(">();");
         }
 
@@ -1640,18 +1636,6 @@ public sealed class BindingGenerator : IIncrementalGenerator
     {
         sb.AppendLine("        OnViewDisposing();");
         AppendSubscribeStatements(sb, view, isSubscribe: false);
-    }
-
-    private static void AppendServiceResolverIfNeeded(StringBuilder sb, ViewClassInfo view)
-    {
-        if (!NeedsServiceResolver(view))
-            return;
-
-        sb.AppendLine("    private static T __DotPudicaResolveService<T>() where T : notnull");
-        sb.AppendLine("    {");
-        sb.AppendLine("        return DotPudica.Godot.AppContext.Current.Services.GetRequiredService<T>();");
-        sb.AppendLine("    }");
-        sb.AppendLine();
     }
 
     private static void AppendLifecycleMembers(StringBuilder sb, ViewClassInfo view)
@@ -1665,8 +1649,11 @@ public sealed class BindingGenerator : IIncrementalGenerator
 
         sb.AppendLine("    protected void InitializeView()");
         sb.AppendLine("    {");
-        AppendInitializeViewCore(sb, view);
-        sb.Append("        SetViewModel(CreateViewModel(), ").Append(view.OwnershipExpression).AppendLine(");");
+        AppendInitializeViewCore(sb, view, includeConstructorServices: true);
+        sb.Append("        SetViewModel(CreateViewModel(");
+        if (NeedsConstructorServices(view))
+            sb.Append("__services");
+        sb.Append("), ").Append(view.OwnershipExpression).AppendLine(");");
         sb.AppendLine("        DotPudicaInitialize();");
 
         AppendSubscribeStatements(sb, view, isSubscribe: true);
@@ -1677,7 +1664,10 @@ public sealed class BindingGenerator : IIncrementalGenerator
 
         AppendDisposeView(sb, view);
 
-        sb.Append("    private ").Append(view.ViewModelTypeName).Append(" CreateViewModel()");
+        sb.Append("    private ").Append(view.ViewModelTypeName).Append(" CreateViewModel(");
+        if (NeedsConstructorServices(view))
+            sb.Append("System.IServiceProvider __services");
+        sb.Append(')');
         if (view.HasFactoryDeclaration)
         {
             sb.Append(" => ").Append(view.FactoryMethodName).AppendLine("();");
@@ -1689,28 +1679,24 @@ public sealed class BindingGenerator : IIncrementalGenerator
                 .Append(view.ViewModelConstructorArgs ?? "").AppendLine(");");
         }
         sb.AppendLine();
-
-        AppendServiceResolverIfNeeded(sb, view);
     }
 
     private static void AppendInitializeViewOnly(StringBuilder sb, ViewClassInfo view)
     {
         sb.AppendLine("    protected void InitializeView()");
         sb.AppendLine("    {");
-        AppendInitializeViewCore(sb, view);
+        AppendInitializeViewCore(sb, view, includeConstructorServices: false);
         sb.AppendLine("    }");
         sb.AppendLine();
 
         AppendDisposeView(sb, view);
-
-        AppendServiceResolverIfNeeded(sb, view);
     }
 
     private static void AppendPooledViewMembers(StringBuilder sb, ViewClassInfo view)
     {
         sb.AppendLine("    protected void InitializeView()");
         sb.AppendLine("    {");
-        AppendInitializeViewCore(sb, view);
+        AppendInitializeViewCore(sb, view, includeConstructorServices: false);
         sb.AppendLine("    }");
         sb.AppendLine();
 
@@ -1730,8 +1716,6 @@ public sealed class BindingGenerator : IIncrementalGenerator
         AppendRecycleViewMembers(sb, view);
 
         AppendDisposeView(sb, view);
-
-        AppendServiceResolverIfNeeded(sb, view);
     }
 
     private static void AppendRecycleViewMembers(StringBuilder sb, ViewClassInfo view)
@@ -1755,12 +1739,13 @@ public sealed class BindingGenerator : IIncrementalGenerator
         sb.AppendLine();
     }
 
-    private static bool NeedsServiceResolver(ViewClassInfo view)
-    {
-        if (view.ViewModelConstructorArgs is not null
-            && view.ViewModelConstructorArgs.Contains("__DotPudicaResolveService<"))
-            return true;
+    private static bool NeedsConstructorServices(ViewClassInfo view)
+        => !view.HasFactoryDeclaration
+           && view.ViewModelConstructorArgs is not null
+           && view.ViewModelConstructorArgs.IndexOf("__services.GetRequiredService<", StringComparison.Ordinal) >= 0;
 
+    private static bool HasWritableInjections(ViewClassInfo view)
+    {
         foreach (var injection in view.Injections)
         {
             if (injection.IsWritable)
@@ -2108,7 +2093,6 @@ public sealed class BindingGenerator : IIncrementalGenerator
             return;
         }
 
-        // DelegateTargetProxy for custom controls; Range subclass Min/Max/Value uses coordinated write.
         var controlType = binding.ControlTypeFullName;
         var targetType = binding.TargetValueType!.ForCode();
         var signalArg = binding.SourceEvent is null ? "null" : $"\"{binding.SourceEvent}\"";

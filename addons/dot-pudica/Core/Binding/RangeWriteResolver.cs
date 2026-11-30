@@ -1,8 +1,5 @@
 namespace DotPudica.Core.Binding;
 
-/// <summary>
-/// Final Min/Max/Value for Godot <c>Range</c> writes, independent of call order (always Min → Max → Value).
-/// </summary>
 public readonly struct RangeApplyResult
 {
     public RangeApplyResult(double min, double max, double value)
@@ -19,11 +16,7 @@ public readonly struct RangeApplyResult
 
 public static class RangeWriteResolver
 {
-    /// <summary>
-    /// Unwritten slots keep the control's current value.
-    /// When <paramref name="hasValue"/> is false, returned <see cref="RangeApplyResult.Value"/> is still clamped to the new range;
-    /// the caller decides whether to write it back when only bounds changed.
-    /// </summary>
+    /// <summary>Unwritten slots keep the control's current value.</summary>
     public static RangeApplyResult Resolve(
         double currentMin,
         double currentMax,

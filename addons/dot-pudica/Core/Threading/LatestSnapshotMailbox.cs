@@ -1,9 +1,5 @@
 namespace DotPudica.Core.Threading;
 
-/// <summary>
-/// Latest-wins mailbox: background writers replace the immutable snapshot; UI drains once and applies.
-/// Do not mutate ItemsSource-bound ObservableCollections item-by-item off the UI thread.
-/// </summary>
 public sealed class LatestSnapshotMailbox<T>
 {
     private readonly object _gate = new();

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="#F0ECF8" stroke="#D0C4E8" stroke-width="2"/>
+  <!-- Three MVVM bind rings + center node -->
+  <circle cx="64" cy="64" r="42" stroke="#8A6BD1" stroke-width="6" fill="none"/>
+  <circle cx="64" cy="64" r="28" stroke="#A88FE0" stroke-width="6" fill="none"/>
+  <circle cx="64" cy="64" r="14" fill="#8A6BD1"/>
+</svg>

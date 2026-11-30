@@ -7,11 +7,6 @@ using Godot;
 
 namespace DotPudica.Godot.Views;
 
-/// <summary>
-/// MVVM runtime host. Injected by the source generator into the View stub class,
-/// responsible for managing the binding context and ViewModel lifecycle.
-/// Binding declarations are provided as compile-time delegates, no expression trees, no reflection.
-/// </summary>
 public sealed class DotPudicaViewRuntime<TViewModel> : IDisposable
     where TViewModel : ObservableObject
 {
@@ -23,10 +18,7 @@ public sealed class DotPudicaViewRuntime<TViewModel> : IDisposable
 
     public BindingContext BindingContext => _bindingContext;
 
-    /// <summary>
-    /// Captures and validates the Godot UI synchronization context during _Ready.
-    /// Bindings created afterwards marshal target updates back to this context. Idempotent for reuse.
-    /// </summary>
+    /// <summary>Captures and validates the Godot UI synchronization context during _Ready.</summary>
     public void CaptureUiContext()
     {
         var context = Dispatcher.SynchronizationContext;
@@ -46,11 +38,7 @@ public sealed class DotPudicaViewRuntime<TViewModel> : IDisposable
 
     public TViewModel? ViewModel => _lease.ViewModel;
 
-    /// <summary>
-    /// Assigns a ViewModel and declares ownership.
-    /// Use <see cref="ViewModelOwnership.Owned"/> when this view creates the instance;
-    /// use <see cref="ViewModelOwnership.External"/> when sharing an instance owned elsewhere.
-    /// </summary>
+    /// <summary>Assigns a ViewModel and declares ownership.</summary>
     public void SetViewModel(TViewModel? viewModel, ViewModelOwnership ownership)
     {
         VerifyUiAccess();
@@ -120,10 +108,7 @@ public sealed class DotPudicaViewRuntime<TViewModel> : IDisposable
         _bindingContext.AddBinding(commandBinding);
     }
 
-    /// <summary>
-    /// <paramref name="itemCommandGetter"/> is optional: injects an ICommand into each item view
-    /// (via <see cref="IItemsControlItemCommand"/>), allowing item templates to bubble user interactions up to the ViewModel.
-    /// </summary>
+    /// <summary><paramref name="itemCommandGetter"/> is optional: injects an ICommand into each item view (via <see cref="IItemsControlItemCommand"/>), allowing item templates to bubble user interactions up to the ViewModel.</summary>
     public void BindItems<TCollection>(
         Container target,
         string itemScenePath,
@@ -141,9 +126,7 @@ public sealed class DotPudicaViewRuntime<TViewModel> : IDisposable
         _bindingContext.AddBinding(binding);
     }
 
-    /// <summary>
-    /// <paramref name="itemCommandGetter"/> semantics match <see cref="BindItems{TCollection}"/>.
-    /// </summary>
+    /// <summary><paramref name="itemCommandGetter"/> semantics match <see cref="BindItems{TCollection}"/>.</summary>
     public void BindVirtualizedItems<TCollection>(
         VirtualizedItemsControl target,
         string itemScenePath,
@@ -163,10 +146,7 @@ public sealed class DotPudicaViewRuntime<TViewModel> : IDisposable
     private Func<ICommand?>? BuildItemCommandProvider(Func<TViewModel, ICommand>? itemCommandGetter)
         => itemCommandGetter is null ? null : () => ViewModel is { } vm ? itemCommandGetter(vm) : null;
 
-    /// <summary>
-    /// Releases the view for pooling: clears bindings and releases the ViewModel lease —
-    /// External drops the reference, Owned disposes the ViewModel. The node stays alive.
-    /// </summary>
+    /// <summary>Releases the view for pooling: clears bindings and releases the ViewModel lease — External drops the reference, Owned disposes the ViewModel.</summary>
     public void Recycle()
     {
         VerifyUiAccess();

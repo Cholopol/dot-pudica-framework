@@ -1,10 +1,5 @@
 namespace DotPudica.Core.Threading;
 
-/// <summary>
-/// Scene/window async scope: cancel on leave so in-flight work stops updating UI.
-/// Use <see cref="CreateLinkedTokenSource"/> for a child CTS (match/reconnect) that can cancel
-/// without cancelling the whole scene.
-/// </summary>
 public sealed class SceneOperationScope : IDisposable
 {
     private readonly CancellationTokenSource _cts = new();
