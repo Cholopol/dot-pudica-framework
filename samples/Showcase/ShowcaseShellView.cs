@@ -1,3 +1,4 @@
+using DotPudica.Godot;
 using DotPudica.Godot.Views;
 using Godot;
 using Samples.Showcase.Gallery.BindingBasics;
@@ -12,7 +13,7 @@ using Samples.Showcase.Gallery.Validation;
 using Samples.Showcase.Gallery.VirtualList;
 using Samples.Showcase.Gallery.Windows;
 using Samples.Showcase.MiniGame.Login;
-using AppContext = DotPudica.Godot.AppContext;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Samples.Showcase;
 
@@ -247,7 +248,7 @@ public partial class ShowcaseShellView : Control
             return;
         }
 
-        var wm = AppContext.Current.WindowManager;
+        var wm = (GodotWindowManager)this.GetServices().GetRequiredService<IWindowManager>();
         if (_currentPage is { Dismissed: false })
             wm.Dismiss(_currentPage, ignoreAnimation: true);
 

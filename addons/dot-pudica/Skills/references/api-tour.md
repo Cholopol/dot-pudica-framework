@@ -11,7 +11,6 @@ Source: `addons/dot-pudica/Godot/AppContext.cs` (`DotPudica.Godot`). Process-wid
 ```csharp
 public sealed class AppContext : IDisposable
 {
-    public static AppContext Current { get; }               // throws if not initialized
     public IServiceProvider Services { get; }               // root provider; scene scopes derive from it
     public GodotWindowManager WindowManager { get; }        // throws if windowManagerNode was not passed
 
@@ -20,17 +19,49 @@ public sealed class AppContext : IDisposable
         GodotWindowManager? windowManagerNode = null);
 
     public void Dispose();
-    internal static void ResetForUnload();                  // ALC unload only
 }
 ```
 
 Constraints:
 
-- `Current` throws `InvalidOperationException` ("AppContext is not initialized, please call new AppContext().Initialize() first") until `Initialize()` completes. Every `Show`/`ShowPooled` and any `SceneContextHost` entering the tree depends on it.
-- `Initialize` registers the `AppContext` itself as a singleton and (when `windowManagerNode != null`) the manager as `IWindowManager` singleton, then runs user `configureServices`.
-- Calling `Initialize` a second time throws ("AppContext can only be initialized once until disposed or ALC unload resets it.").
-- `Dispose` is idempotent: clears the window manager, nulls statics, resets `FrameworkRuntime`. A new `AppContext` can be initialized afterwards.
+- There is no static `Current`. The bootstrap node that owns the `AppContext` implements `IServiceHost` and exposes `Services`. Nodes resolve services with `GetServices()`, which walks this node and its parents for the nearest `IServiceHost`.
+- Call `Initialize` from the host's `_EnterTree`, before children enter the tree. Godot runs a parent's `_EnterTree` before its children.
+- `Initialize` registers the `AppContext` itself as a singleton and (when `windowManagerNode != null`) the manager as `IWindowManager` singleton, then runs user `configureServices`. Pass `windowManagerNode` whenever views resolve `IWindowManager`.
+- Calling `Initialize` a second time throws ("AppContext can only be initialized once until disposed.").
+- `Dispose` is idempotent: clears the window manager, disposes the provider, resets `FrameworkRuntime`. A new `AppContext` can be initialized afterwards.
 - `WindowManager` throws if `Initialize` was called without `windowManagerNode`.
+
+```csharp
+public interface IServiceHost
+{
+    IServiceProvider Services { get; }
+}
+
+public static class NodeServiceExtensions
+{
+    public static IServiceProvider GetServices(this Node node);
+}
+```
+
+`GetServices` includes the node itself, then each parent. It throws `InvalidOperationException` ("No IServiceHost found above ...") when the node is outside a host subtree. Call it only after the node has entered the tree.
+
+Same-instance binds live in `addons/dot-pudica/Core/Composition/ServiceCollectionBind.cs` (`Microsoft.Extensions.DependencyInjection`). Register the concrete type first:
+
+```csharp
+public static class ServiceCollectionBindExtensions
+{
+    public static IServiceCollection TryBind<TService, TImpl>(this IServiceCollection services)
+        where TService : class where TImpl : class, TService;
+
+    public static IServiceCollection ReplaceBind<TService, TImpl>(this IServiceCollection services)
+        where TService : class where TImpl : class, TService;
+
+    public static IServiceCollection TryEnumerateBind<TService, TImpl>(this IServiceCollection services)
+        where TService : class where TImpl : class, TService;
+}
+```
+
+`TryBind` maps an interface to the already-registered implementation instance. `ReplaceBind` replaces an existing registration with that instance. `TryEnumerateBind` adds the instance to `IEnumerable<TService>` and ignores a duplicate implementation type.
 
 Related skill: dotpudica-bootstrap (project integration, csproj injection check, AppContext bootstrapping).
 
@@ -39,16 +70,17 @@ Related skill: dotpudica-bootstrap (project integration, csproj injection check,
 Source: `addons/dot-pudica/Godot/SceneContextHost.cs` (`DotPudica.Godot`). Attach manually to a scene root; creates the scene DI scope and the scene operation scope on entering the tree and disposes them on leaving.
 
 ```csharp
-public partial class SceneContextHost : Node
+public partial class SceneContextHost : Node, IServiceHost
 {
     public ISceneScope Scope { get; }             // throws before entering the tree
     public SceneOperationScope Operations { get; } // throws before entering the tree
+    public IServiceProvider Services { get; }     // Scope.Services; nearest host for the subtree
 }
 ```
 
 Constraints:
 
-- `_EnterTree` builds the scope from `AppContext.Current.Services` (via `SceneScope.Create`) and creates `Operations`; requires `AppContext.Initialize` to have finished.
+- `_EnterTree` builds the scope from the parent host (`GetParent().GetServices()`, via `SceneScope.Create`) and creates `Operations`. The parent must already be an `IServiceHost` whose provider is ready, so the bootstrap calls `Initialize` in its own `_EnterTree`. Nested hosts resolve from the nearest one.
 - `_ExitTree` disposes `Operations` first, then `Scope` — Godot guarantees child `_ExitTree` runs before parent `_ExitTree`, so views release before the scope goes away.
 - Accessing `Scope` / `Operations` before the node entered the tree throws `InvalidOperationException`.
 
@@ -157,14 +189,14 @@ public class SceneFactory<T> : IObjectFactory<T> where T : Node;         // Crea
 Constraints:
 
 - Only the non-generic `Create(PackedScene, int maxSize)` overload validates `maxSize > 0` (`ArgumentOutOfRangeException`). The generic overloads accept `maxSize = 0`, which Core's `ObjectPool<T>` rewrites to `Environment.ProcessorCount * 2`.
-- Factory `Reset` removes the node from its parent; `Validate` is `GodotObject.IsInstanceValid`; `Destroy` is `QueueFree`.
+- Factory `Reset` removes the node from its parent; `Validate` is `GodotObject.IsInstanceValid`; `Destroy` is `QueueFree`; `Release` (idle drop from `ObjectPool.Release`) is `Free`.
 - `SceneFactory(string)` throws `ArgumentException` when the scene cannot be loaded; the `PackedScene` ctor throws on null.
 
 Related skill: dotpudica-pooling (NodePool, window pool, ItemsSource PoolSize, pooled views).
 
 ## 6. ObjectPool\<T> — Core pool algorithm
 
-Source: `addons/dot-pudica/Core/ObjectPool/ObjectPool.cs` + `IObjectPool.cs` + `IObjectFactory.cs` (`DotPudica.Core.ObjectPool`). Thread-safe, lock-free generic pool (Interlocked.CompareExchange per slot).
+Source: `addons/dot-pudica/Core/ObjectPool/ObjectPool.cs` (`DotPudica.Core.ObjectPool`). Thread-safe, lock-free generic pool (Interlocked.CompareExchange per slot).
 
 ```csharp
 public class ObjectPool<T> : IObjectPool<T>, IObjectPool where T : class
@@ -174,11 +206,26 @@ public class ObjectPool<T> : IObjectPool<T>, IObjectPool where T : class
     public int InitialSize { get; }
     public T Allocate();
     public void Free(T obj);
+    public void Release();  // drops idle instances via factory.Release; pool stays usable
     public void Dispose();  // destroys all pooled objects
 }
 
-public interface IObjectPool<T> : IDisposable { T Allocate(); void Free(T obj); int MaxSize { get; } }
-public interface IObjectFactory<T> { T Create(IObjectPool<T> pool); void Reset(T obj); bool Validate(T obj); void Destroy(T obj); }
+public interface IObjectPool<T> : IDisposable
+{
+    T Allocate();
+    void Free(T obj);
+    int MaxSize { get; }
+    void Release();
+}
+
+public interface IObjectFactory<T>
+{
+    T Create(IObjectPool<T> pool);
+    void Reset(T obj);
+    bool Validate(T obj);
+    void Destroy(T obj);
+    void Release(T obj);
+}
 ```
 
 Constraints:
@@ -186,7 +233,7 @@ Constraints:
 - `maxSize <= 0` in the constructor is replaced with `Environment.ProcessorCount * 2`; `maxSize < initialSize` throws `ArgumentException`.
 - `Allocate` reuses a free slot or falls back to `factory.Create`; throws `ObjectDisposedException` after `Dispose`.
 - `Free`: null is a no-op; if disposed or `Validate` fails → `factory.Destroy`; otherwise `Reset` then store; when the pool is full → `Destroy` (overflow objects are destroyed, never queued).
-- `Dispose` clears and destroys every pooled object.
+- `Release` drops every idle instance through `factory.Release` and leaves the pool usable. `Dispose` clears and destroys every pooled object through `factory.Destroy`.
 
 Related skill: dotpudica-pooling (pool sizing, overflow behavior, disposal).
 

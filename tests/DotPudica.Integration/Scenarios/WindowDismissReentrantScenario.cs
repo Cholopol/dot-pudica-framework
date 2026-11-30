@@ -20,16 +20,8 @@ public sealed partial class WindowDismissReentrantScenario : IIntegrationScenari
         AppContext? app = null;
         try
         {
-            try
-            {
-                _ = AppContext.Current;
-            }
-            catch (InvalidOperationException)
-            {
-                app = new AppContext().Initialize(null, wm);
-            }
-
-            var manager = app?.WindowManager ?? wm;
+            app = new AppContext().Initialize(null, wm);
+            var manager = app.WindowManager;
             var popup = new TestWindow("reentrant-popup", WindowType.Popup);
             var dismissed = 0;
             popup.WindowDismissed += (_, _) => dismissed++;

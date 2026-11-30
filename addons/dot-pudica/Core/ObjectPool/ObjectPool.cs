@@ -1,8 +1,31 @@
 namespace DotPudica.Core.ObjectPool;
 
-/// <summary>
-/// Lock-free pool via <see cref="Interlocked.CompareExchange"/>. Call <see cref="Dispose"/> to release pooled instances.
-/// </summary>
+public interface IObjectFactory<T> where T : class
+{
+    T Create(IObjectPool<T> pool);
+    void Reset(T obj);
+    bool Validate(T obj);
+    void Destroy(T obj);
+    /// <summary>Drop an idle pooled instance during <see cref="ObjectPool{T}.Release"/>.</summary>
+    void Release(T obj);
+}
+
+public interface IObjectPool<T> : IDisposable where T : class
+{
+    T Allocate();
+    void Free(T obj);
+    int MaxSize { get; }
+    /// <summary>Destroys idle instances and leaves the pool usable.</summary>
+    void Release();
+}
+
+public interface IObjectPool : IDisposable
+{
+    object Allocate();
+    void Free(object obj);
+    void Release();
+}
+
 public class ObjectPool<T> : IObjectPool<T>, IObjectPool where T : class
 {
     private readonly Entry[] _entries;
@@ -73,6 +96,21 @@ public class ObjectPool<T> : IObjectPool<T>, IObjectPool where T : class
 
     object IObjectPool.Allocate() => Allocate();
     void IObjectPool.Free(object obj) => Free((T)obj);
+    void IObjectPool.Release() => Release();
+
+    /// <summary>Drops idle instances without disposing the pool.</summary>
+    public void Release()
+    {
+        if (_disposed)
+            return;
+
+        for (int i = 0; i < _entries.Length; i++)
+        {
+            var value = Interlocked.Exchange(ref _entries[i].Value, null);
+            if (value != null)
+                _factory.Release(value);
+        }
+    }
 
     protected virtual void Clear()
     {

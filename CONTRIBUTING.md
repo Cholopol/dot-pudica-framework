@@ -42,13 +42,13 @@ dotnet test tests/DotPudica.Tests/DotPudica.Tests.csproj
 
 | | Meaning | Where |
 | --- | --- | --- |
-| Framework version | Plugin package / Release | Root `VERSION`, `plugin.cfg` `version`, git tag `v*` |
+| Framework version | Plugin package / Release | `plugin.cfg` `version`, git tag `v*` |
 | Godot baseline | Engine compatibility (currently 4.7.1) | `Godot.NET.Sdk/4.7.1`; `plugin.cfg` **description** |
 
-On `v1.x` (or an aligned `master`), set the framework version in `VERSION` and `plugin.cfg`, then:
+On `v1.x` (or an aligned `master`), set the framework version in `plugin.cfg`, then:
 
 ```powershell
-git add VERSION addons/dot-pudica/plugin.cfg
+git add addons/dot-pudica/plugin.cfg
 git commit -m "chore: release 1.1.0"
 git push
 git tag v1.1.0
@@ -107,13 +107,13 @@ dotnet test tests/DotPudica.Tests/DotPudica.Tests.csproj
 
 | | 含义 | 位置 |
 | --- | --- | --- |
-| 框架版本 | 插件包 / Release | 根目录 `VERSION`、`plugin.cfg` 的 `version`、tag `v*` |
+| 框架版本 | 插件包 / Release | `plugin.cfg` 的 `version`、tag `v*` |
 | Godot 基线 | 引擎兼容（当前 4.7.1） | `Godot.NET.Sdk/4.7.1`；`plugin.cfg` 的 **description** |
 
-在 `v1.x`（或已对齐的 `master`）上改好 `VERSION` 与 `plugin.cfg` 的框架版本后：
+在 `v1.x`（或已对齐的 `master`）上改好 `plugin.cfg` 的框架版本后：
 
 ```powershell
-git add VERSION addons/dot-pudica/plugin.cfg
+git add addons/dot-pudica/plugin.cfg
 git commit -m "chore: release 1.1.0"
 git push
 git tag v1.1.0

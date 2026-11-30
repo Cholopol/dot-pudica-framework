@@ -221,7 +221,7 @@ Godot .NET 工程创建时会在 `project.godot` 同级生成宿主 `.csproj`。
 
 ### C. 应用上下文（最小 Bootstrap）
 
-在主场景最早进树的节点（或 Autoload）上初始化一次，整个进程生命周期内只此一份。窗口管理器可选——没有弹窗时可以传 `null`。
+在主场景最早进树的节点（或 Autoload）上初始化一次。该节点持有 `AppContext` 并实现 `IServiceHost`。窗口管理器可选——没有弹窗时可以传 `null`。
 
 ```csharp
 using DotPudica.Godot;
@@ -230,9 +230,12 @@ using Godot;
 using Microsoft.Extensions.DependencyInjection;
 using AppContext = DotPudica.Godot.AppContext;
 
-public partial class GameBootstrap : Node
+public partial class GameBootstrap : Node, IServiceHost
 {
     private AppContext? _app;
+
+    public IServiceProvider Services => _app?.Services
+        ?? throw new InvalidOperationException("AppContext is not initialized.");
 
     public override void _EnterTree()
     {
@@ -257,7 +260,7 @@ public partial class GameBootstrap : Node
 }
 ```
 
-> **注意**：`SceneContextHost` 不会自动出现在场景中，需要时手动挂载；且任何 Host **进树之前**，`AppContext.Initialize` 必须先完成。
+> **注意**：`SceneContextHost` 不会自动出现在场景中，需要时挂在这个 Bootstrap 下面。它的父节点必须已经是 `IServiceHost`，所以 `AppContext.Initialize` 要在 Bootstrap 的 `_EnterTree` 里完成，早于任何 Host 子节点进树。子节点用 `GetServices()` 解析服务。
 
 ### D. 最小 View + ViewModel
 
@@ -310,14 +313,14 @@ public partial class MyPanelView : Control
 | `partial void OnViewReady()`                                    | 可选钩子：构建 UI（此时 VM 尚不存在）                                        |
 | `partial void OnViewModelBound()`                               | 可选钩子：VM 已就绪且非空——导航、启动服务                                       |
 | `partial void OnViewDisposing()`                                | 可选钩子：仍可访问 VM——取消 scope、手动清理                                   |
-| `[Inject]` 字段/属性                                                | 在 `OnViewReady` 之前从 `AppContext.Current.Services` 注入服务        |
+| `[Inject]` 字段/属性                                                | 在 `OnViewReady` 之前经 `GetServices()` 从最近的 `IServiceHost` 注入 |
 | `[ViewModelFactory]` 方法                                         | 参数受限的工厂方法，用于构造函数无法从 DI 完全解析的 VM                               |
 | `[Subscribe("Event")]` 方法                                       | 绑定后自动订阅 VM 事件，销毁时自动退订（消除最常见泄漏点）                               |
 | `[DotPudicaView(..., AutoInitialize = false)]`                  | 共享面板：跳过生成的 VM 创建/绑定，保留手动 `SetViewModel`/`DotPudicaInitialize` |
 | `[DotPudicaView(..., Ownership = ViewModelOwnership.External)]` | 默认 `Owned`；`External` 时销毁不 Dispose VM                         |
 
 **规则**：VM 恰好一个公开构造函数且所有参数为接口类型时，生成器生成编译期工厂
-`new T(services.GetRequiredService<...>())`（零反射、AOT 友好）；非接口参数 / 多构造函数
+`new T(__services.GetRequiredService<...>())`，其中 `__services` 来自视图上的 `GetServices()`（最近的 `IServiceHost`）。非接口参数 / 多构造函数
 必须提供 `[ViewModelFactory]` 方法，否则报 `DOTPUDICA040` / `DOTPUDICA041`。
 
 ### E. 验收
@@ -386,32 +389,33 @@ public partial class LoginPage : ShowcasePageWindow
 
 **设计精髓：从 Host 取 VM。**
 
-- **根 DI 与场景 DI 寿命不同。** 默认生成器从 `AppContext` 根容器建 VM；场景 Transient / Scoped 依赖必须从当前 Host 的 `IServiceScope` 解析，否则会串局或泄漏到下一场景。
-- **View 决定何时建，Host 决定从哪建。** `[ViewModelFactory]` 是二者交汇点：工厂里显式定位 Host（如 `GetParent()`），再 `host.Scope.ViewModels.Create<T>()`。
+- **根 DI 与场景 DI 寿命不同。** 生成器从 `GetServices()`（最近的 `IServiceHost`）解析构造函数依赖和 `[Inject]`。页面在 Bootstrap 下用根容器；在 `SceneContextHost` 下用该场景范围。
+- **View 决定何时建，Host 决定从哪建。** 构造函数符合 DI 形状时，Host 子树里的页面会自动创建 VM。其余形状用 `[ViewModelFactory]`：定位 Host 后调用 `host.Services.GetRequiredService<T>()`。
 - **所有权仍归 View。** Host 只供应 Scope，不持有页面 VM；页面默认 Owned，退树时子 View 先 Dispose VM，父 Host 再拆 Scope（Godot 保证子先于父 `_ExitTree`）。
-- **Node 树与 DI 的联系只能在 View 侧。** `ISceneScope` 不在根容器注册，VM 又不引用 Godot；能同时看到树上 Host 与 DI `Create` 的，正是 View 上的工厂方法。
-- **Host 保持可选。** 不需要场景隔离时继续走根工厂 / `new`；房间、匹配等才叠加这一层。
-- `SceneContextHost` 作用**在这个场景的 DI 边界里，用 DI 装配出一份短命 VM**。既自动注入，又和场景生命周期相同。
+- **Node 树与 DI 在 View 上会合。** `GetServices()` 从视图走到最近的 Host。ViewModel 不引用 Godot。
+- **Host 保持可选。** 不需要场景隔离时，页面留在 Bootstrap 下，从根容器解析。房间、匹配再在 Bootstrap 下挂 `SceneContextHost`。
+- `SceneContextHost` **给子树打开一份短命 DI 边界**，它自己也是 `IServiceHost`。父节点必须已经是 `IServiceHost`。
 
 推荐节点树：
 
 ```text
-RoomRoot (脚本: SceneContextHost)    ← 你手动挂在这里
-  └── YourPage                     ← 需要用 Scope 的页面放子树下
+Main (GameBootstrap : IServiceHost)
+  └── RoomRoot (SceneContextHost)    ← 父节点已经是 Host
+        └── YourPage                 ← GetServices() 解析到这个范围
 ```
 
 ```csharp
-// 需先 AddTransient<MatchViewModel>()；页面置于 SceneContextHost 子树下
+// 需先 AddTransient<MatchViewModel>()。构造函数不是 DI 形状时再用工厂。
 [ViewModelFactory]
 private MatchViewModel CreateMatch()
 {
     var host = GetParent() as SceneContextHost
         ?? throw new InvalidOperationException("将页面放在 SceneContextHost 子树下，或自行查找 Host");
-    return host.Scope.ViewModels.Create<MatchViewModel>();
+    return host.Services.GetRequiredService<MatchViewModel>();
 }
 ```
 
-- `host.Scope`：场景级 DI
+- `host.Services` / `host.Scope.Services`：场景级 DI
 - `host.Operations`：离场景取消异步\
   对照：`samples/Showcase/Gallery/ScopesAndDi`、`MiniGame/Match`。
 
@@ -563,10 +567,13 @@ using Godot;
 using Microsoft.Extensions.DependencyInjection;
 using AppContext = DotPudica.Godot.AppContext;
 
-public partial class GameBootstrap : Node
+public partial class GameBootstrap : Node, IServiceHost
 {
     private AppContext? _app;
     private GodotWindowManager? _windowManager;
+
+    public IServiceProvider Services => _app?.Services
+        ?? throw new InvalidOperationException("AppContext is not initialized.");
 
     /// <summary>全局窗口管理器（AppContext.Initialize 之后可用）。</summary>
     public GodotWindowManager WindowManager => _windowManager
@@ -625,8 +632,8 @@ Main (GameBootstrap)      ← 主场景根，常驻分支
 
 - **只挂常驻分支**：Bootstrap 与 WindowManager 必须位于主场景根 / Autoload 下，不要挂在会被场景切换卸载的页面分支里。
 - **顺序**：`AppContext.Initialize` 与 `ConfigurePool` 在任何 `Show` / `ShowPooled` 之前完成；任何 `SceneContextHost` 进树之前 `Initialize` 必须已完成。
-- **一次性**：`AppContext` 进程内只初始化一次，重复 `Initialize` 抛错；`Current` 未初始化时访问抛错。
-- **DI 可注入**：`Initialize` 已把管理器注册为 `IWindowManager` 单例——页面可用 `[Inject] IWindowManager` 取用，不必静态访问 `AppContext.Current.WindowManager`。
+- **每个实例一次**：对该 `AppContext` 调用一次 `Initialize`；在 `Dispose` 之前再次调用会抛错。
+- **DI**：Bootstrap 是根 `IServiceHost`。`Initialize` 把管理器注册为 `IWindowManager` 单例。页面用 `[Inject] IWindowManager`，或 `GetServices().GetRequiredService<IWindowManager>()`。
 - **池跨场景**：窗口池是管理器级的，回收节点可在任意场景复用；场景切换想清掉旧场景残留在栈上的窗口，在切换点调 `wm.Clear(predicate)`（或 `wm.Clear()`，后者同时销毁池内缓存）。
 - **Autoload 备选**：不想在主场景里放 Bootstrap 时，把同样逻辑放进 Godot Autoload 单例节点的 `_EnterTree`（Autoload 跨场景常驻，语义等同进程级）。
 

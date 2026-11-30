@@ -20,16 +20,8 @@ public sealed partial class WindowDismissThenShowScenario : IIntegrationScenario
         AppContext? app = null;
         try
         {
-            try
-            {
-                _ = AppContext.Current;
-            }
-            catch (InvalidOperationException)
-            {
-                app = new AppContext().Initialize(null, wm);
-            }
-
-            var manager = app?.WindowManager ?? wm;
+            app = new AppContext().Initialize(null, wm);
+            var manager = app.WindowManager;
             var pageA = new TestWindow("page-a", WindowType.Full);
             var pageB = new TestWindow("page-b", WindowType.Full);
             var aDismissed = 0;

@@ -24,4 +24,6 @@ public sealed class PoolItemFactory : IObjectFactory<PoolItem>
     public bool Validate(PoolItem obj) => true;
 
     public void Destroy(PoolItem obj) => DestroyedCount++;
+
+    public void Release(PoolItem obj) => Destroy(obj);
 }

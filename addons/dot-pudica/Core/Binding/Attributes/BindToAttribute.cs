@@ -5,20 +5,49 @@ public sealed class BindToAttribute : Attribute
 {
     public string Path { get; }
 
-    /// <summary>Default is inferred from the control type by the source generator.</summary>
     public BindingMode Mode { get; set; } = BindingMode.Default;
 
-    /// <summary>Must implement IValueConverter (or a typed variant).</summary>
     public Type? Converter { get; set; }
 
-    /// <summary>Override target property name when inference fails.</summary>
     public string? Target { get; set; }
 
-    /// <summary>Override change signal name when inference fails.</summary>
     public string? Signal { get; set; }
 
     public BindToAttribute(string path)
     {
         Path = path;
+    }
+}
+
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+public sealed class BindCommandAttribute : Attribute
+{
+    public string CommandName { get; }
+
+    public string? Parameter { get; set; }
+
+    public string? Signal { get; set; }
+
+    public BindCommandAttribute(string commandName)
+    {
+        CommandName = commandName;
+    }
+}
+
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+public sealed class ItemsSourceAttribute : Attribute
+{
+    public string Path { get; }
+
+    public string ItemScene { get; }
+
+    public int PoolSize { get; set; }
+
+    public string? ItemCommand { get; set; }
+
+    public ItemsSourceAttribute(string path, string itemScene)
+    {
+        Path = path;
+        ItemScene = itemScene;
     }
 }

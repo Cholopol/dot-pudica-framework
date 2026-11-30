@@ -7,19 +7,19 @@ description: Register and consume services with DotPudica: AppContext configureS
 
 ## Purpose
 
-Register services with the DotPudica container and consume them in pages and ViewModels, with the choice of a process-wide `AppContext` provider or a per-scene `SceneContextHost` scope. This is the I/O contract for service registration and scene-scoped DI: it defines the valid registration shapes, the three consumption routes (constructor injection, `[Inject]`, `[ViewModelFactory]`), the scene isolation pattern, and the compile-time and runtime failure modes.
+Register services with the DotPudica container and consume them in pages and ViewModels. The bootstrap node owns the root provider and implements `IServiceHost`. A `SceneContextHost` creates a nested scope and is itself an `IServiceHost` for its subtree. Nodes call `GetServices()`, which walks to the nearest host. Plain classes take constructor injection. There is no static service locator.
 
 ## Input Contract
 
 Preconditions:
 
-- Bootstrap is done: `AppContext.Initialize` has completed (otherwise run `dotpudica-bootstrap` first). `SceneContextHost` builds its scope from `AppContext.Current.Services` in `_EnterTree` and throws if initialization has not finished.
+- Bootstrap is done: the host called `AppContext.Initialize` from `_EnterTree` (otherwise run `dotpudica-bootstrap` first). `SceneContextHost` builds its scope from `GetParent().GetServices()` and throws if the parent is not an `IServiceHost`.
 - Service interfaces and implementations are plain .NET types (any assembly referenced by the project); they need no Godot base class and no DotPudica attribute.
 
 Valid input states:
 
-- Long-lived, cross-page services (profile, inventory, network client shared by many pages) register with `AddSingleton` — resolved from `AppContext.Current.Services`.
-- Short-lived scene services and ViewModels that must not leak into other scenes register with `AddTransient` and are consumed through a `SceneContextHost` scope — resolved from `host.Scope.Services` / `host.Scope.ViewModels`.
+- Long-lived, cross-page services (profile, inventory, network client shared by many pages) register with `AddSingleton` — resolved from the root `IServiceHost`.
+- Short-lived scene services and ViewModels that must not leak into other scenes register with `AddTransient` and are consumed through a `SceneContextHost` scope — resolved from `host.Services`.
 - `[Inject]` target members: non-readonly field, or a property with a setter — otherwise `DOTPUDICA043`.
 - `[ViewModelFactory]` method shape: parameterless, non-static, non-void instance method returning the declared ViewModel type or a derived type — otherwise `DOTPUDICA041`.
 - A ViewModel is DI-resolvable without `[ViewModelFactory]` only when it has exactly one public constructor whose parameters are all interface types (and `AutoInitialize = true`) — otherwise `DOTPUDICA040`.
@@ -40,7 +40,7 @@ _app = new AppContext().Initialize(services =>
 3. Consume in a page, choosing one of three routes:
 
 - Constructor injection: a ViewModel whose single public constructor takes interface parameters is constructed automatically (no factory needed).
-- `[Inject]` field — resolved from `AppContext.Current.Services`:
+- `[Inject]` field — resolved by `GetServices()` from the nearest `IServiceHost` while the view is in the tree:
 
 ```csharp
 [DotPudicaView(typeof(ProfileViewModel))]
@@ -60,8 +60,8 @@ var host = new SceneContextHost { Name = "RoomScope" };
 AddChild(host);
 ```
 
-Put the scene's pages in its subtree. Checkpoint: `AppContext.Initialize` must finish before the host enters the tree (its `_EnterTree` reads `AppContext.Current.Services` and throws otherwise).
-5. Create scene-scoped ViewModels through the host's scope factory:
+Put the scene's pages in its subtree. Checkpoint: the parent host's provider is ready before this host enters the tree (`_EnterTree` calls `GetParent().GetServices()`). A nested `SceneContextHost` becomes the nearest host for its subtree. Nodes resolve services only after they have entered the tree; a pooled view re-resolves on the next `_Ready`.
+5. Create scene-scoped ViewModels from the host. A DI-shaped constructor on a page under the host is resolved by `GetServices()` automatically. For any other shape, use a factory:
 
 ```csharp
 [DotPudicaView(typeof(MatchViewModel))]
@@ -72,7 +72,7 @@ public partial class MatchPage : Control
     {
         var host = GetParent() as SceneContextHost
             ?? throw new InvalidOperationException("Place the page under a SceneContextHost");
-        return host.Scope.ViewModels.Create<MatchViewModel>();
+        return host.Services.GetRequiredService<MatchViewModel>();
     }
 }
 ```
@@ -91,17 +91,17 @@ Deliverable = the registration code block (in `configureServices`) + the consump
 
 | Symptom | Fix action |
 |---|---|
-| `AppContext.Current` throws `InvalidOperationException` ("AppContext is not initialized...") | No `Initialize` call completed — write/verify the bootstrap (`dotpudica-bootstrap`); `SceneContextHost` also throws here if it enters the tree before initialization. |
+| `GetServices()` throws `InvalidOperationException` ("No IServiceHost found above ...") or the bootstrap `Services` getter throws ("AppContext is not initialized.") | No `Initialize` call completed, or the node is outside a host subtree — write/verify the bootstrap (`dotpudica-bootstrap`) and call `Initialize` from `_EnterTree`. |
 | `DOTPUDICA040` (`ViewModelNotDiResolvable`) | The ViewModel is abstract or has no exactly-one-public-constructor-all-interface shape under `AutoInitialize = true` — satisfy the DI shape or add a `[ViewModelFactory]` method. |
 | `DOTPUDICA041` (`ViewModelFactoryInvalid`) | The `[ViewModelFactory]` method is static, has parameters, returns void, or does not return the declared ViewModel type or a derived type — fix the method signature. |
 | `DOTPUDICA043` (`InjectNotWritable`) | The `[Inject]` member is a readonly field or a property without a setter — make it writable. |
 | `host.Scope` throws ("SceneScope has not been created yet...") or the `[ViewModelFactory]` host cast yields null | The page is not under a `SceneContextHost` subtree (or the host has not entered the tree) — mount a `SceneContextHost` at the scene root and put the page in its subtree. |
-| `ServiceLocator.Configure` throws ("...already been configured. Call Reset() before configuring again.") | A second configuration attempt — `AppContext.Initialize` already configured it once per process; repeated config is a framework-internal/test pattern and needs `ServiceLocator.Reset()` first (for framework-internal and test use only). |
+| `Initialize` throws ("AppContext can only be initialized once until disposed.") | A second configuration on the same instance — dispose it first, or keep a single bootstrap. |
 
 The table only maps triggers; the full trigger condition, verbatim message, and fix action for the diagnostics live in `references/diagnostics.md` — look the ID up there.
 
 ## References
 
-- `references/api-tour.md` — section 1 (AppContext: `Initialize`/`Dispose`/`Current` constraints), section 2 (SceneContextHost: `Scope`/`Operations` behavior), section 11 (SceneOperationScope).
+- `references/api-tour.md` — section 1 (AppContext, `IServiceHost`, `GetServices`), section 2 (SceneContextHost: `Scope`/`Operations` behavior), section 11 (SceneOperationScope).
 - `references/diagnostics.md` — `DOTPUDICA040`/`041`/`043` entries and the lifecycle matrix.
 - Related skills: `dotpudica-bootstrap` (prerequisite: `AppContext.Initialize`), `dotpudica-view` (`[Inject]`/`[ViewModelFactory]` usage in pages), `dotpudica-route` (choosing which skill a task needs).

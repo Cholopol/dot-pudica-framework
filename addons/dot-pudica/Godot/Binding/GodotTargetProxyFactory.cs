@@ -5,9 +5,6 @@ using Godot;
 
 namespace DotPudica.Godot;
 
-/// <summary>
-/// Unknown controls should use <see cref="DelegateTargetProxy{TControl,TValue}"/> emitted by the source generator, no reflection.
-/// </summary>
 public static class GodotTargetProxyFactory
 {
 	private static readonly Dictionary<Type, Func<Control, string, string?, ITargetProxy>> _customFactories = new();
@@ -52,9 +49,6 @@ public static class GodotTargetProxyFactory
 			: RangeBindingProperty.Value;
 }
 
-/// <summary>
-/// Delegate-driven target proxy. Emitted by the source generator for any control property, AOT/trimming safe.
-/// </summary>
 public sealed class DelegateTargetProxy<TControl, TValue> : ITypedTargetProxy<TValue>
 	where TControl : Control
 {

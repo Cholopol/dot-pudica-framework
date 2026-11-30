@@ -488,7 +488,7 @@ public class BindingGeneratorTests
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(compilationDiagnostics, d => d.Id == "CS8620");
         Assert.Contains(
-            "__dotPudicaView.BindProperty<string, Godot.Texture2D?>(__proxy, __path, DotPudica.Core.Binding.BindingMode.OneWay, converter: new Sample.IconKeyToTextureConverter());",
+            "__dotPudicaView.BindProperty<string, global::Godot.Texture2D?>(__proxy, __path, DotPudica.Core.Binding.BindingMode.OneWay, converter: new Sample.IconKeyToTextureConverter());",
             generated);
         Assert.Contains("new TextureRectProxy(_icon)", generated);
     }
@@ -617,10 +617,10 @@ public class BindingGeneratorTests
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(compilationDiagnostics, d => d.Id is "CS8620" or "CS8600" or "CS8601" or "CS8625");
         Assert.Contains(
-            "__dotPudicaView.BindProperty<Godot.Color, Godot.Color>(__proxy, __path, DotPudica.Core.Binding.BindingMode.OneWay);",
+            "__dotPudicaView.BindProperty<global::Godot.Color, global::Godot.Color>(__proxy, __path, DotPudica.Core.Binding.BindingMode.OneWay);",
             generated);
         Assert.Contains(
-            "new DelegateTargetProxy<Godot.TextureRect, Godot.Color>(icon, static c => c.Modulate, static (c, v) => c.Modulate = v, null)",
+            "new DelegateTargetProxy<global::Godot.TextureRect, global::Godot.Color>(icon, static c => c.Modulate, static (c, v) => c.Modulate = v, null)",
             generated);
         Assert.DoesNotContain("new TextureRectProxy(icon)", generated);
     }
@@ -657,10 +657,10 @@ public class BindingGeneratorTests
         var generated = RunGenerator(source);
 
         Assert.Contains(
-            "__dotPudicaView.BindProperty<Sample.Texture2D, Sample.Resource?>(__proxy, __path, DotPudica.Core.Binding.BindingMode.OneWay, mapForward: static v => (Sample.Resource?)v);",
+            "__dotPudicaView.BindProperty<global::Sample.Texture2D, global::Sample.Resource?>(__proxy, __path, DotPudica.Core.Binding.BindingMode.OneWay, mapForward: static v => (global::Sample.Resource?)v);",
             generated);
         Assert.Contains(
-            "new DelegateTargetProxy<Sample.TextureSlot, Sample.Resource?>(slot, static c => c.Texture, static (c, v) => c.Texture = v, null)",
+            "new DelegateTargetProxy<global::Sample.TextureSlot, global::Sample.Resource?>(slot, static c => c.Texture, static (c, v) => c.Texture = v, null)",
             generated);
         Assert.DoesNotContain("mapBack:", generated);
     }
@@ -759,7 +759,7 @@ public class BindingGeneratorTests
             "__dotPudicaView.BindProperty<int, double>(__proxy, __path, DotPudica.Core.Binding.BindingMode.TwoWay, mapForward: static v => (double)v, mapBack: static v => (int)v);",
             generated);
         Assert.Contains(
-            "new DelegateTargetProxy<Sample.DoubleHost, double>(host, static c => c.Value, static (c, v) => c.Value = v, \"changed\")",
+            "new DelegateTargetProxy<global::Sample.DoubleHost, double>(host, static c => c.Value, static (c, v) => c.Value = v, \"changed\")",
             generated);
     }
 
@@ -1038,7 +1038,7 @@ public class BindingGeneratorTests
 
         // Step is not in BuiltInProxySupportedTargets: fall back to DelegateTargetProxy, write property directly.
         Assert.Contains(
-            "new DelegateTargetProxy<Godot.ProgressBar, double>(bar, static c => c.Step, static (c, v) => c.Step = v, null)",
+            "new DelegateTargetProxy<global::Godot.ProgressBar, double>(bar, static c => c.Step, static (c, v) => c.Step = v, null)",
             generated);
         Assert.DoesNotContain("new ProgressBarProxy(bar", generated);
     }

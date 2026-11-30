@@ -3,9 +3,6 @@ using System.Windows.Input;
 
 namespace DotPudica.Core.Binding;
 
-/// <summary>
-/// Dispatcher, version token, and frame coalescing. Hot-path read/compare/write lives in the generic subclass.
-/// </summary>
 public abstract class PropertyBindingBase : IDisposable, IBinding
 {
     private readonly IUiDispatcher _dispatcher;
@@ -156,9 +153,6 @@ public abstract class PropertyBindingBase : IDisposable, IBinding
     }
 }
 
-/// <summary>
-/// Generic source/target pipeline; <see cref="EqualityComparer{T}.Default"/> compares with no boxing on the value-type hot path.
-/// </summary>
 public class PropertyBinding<TSourceValue, TTargetValue> : PropertyBindingBase
 {
     private readonly IBindingPath<TSourceValue> _sourcePath;
@@ -252,9 +246,6 @@ public class PropertyBinding<TSourceValue, TTargetValue> : PropertyBindingBase
     }
 }
 
-/// <summary>
-/// Type-erased object pipeline (tests/compat). Prefer <see cref="PropertyBinding{TSourceValue,TTargetValue}"/> in production.
-/// </summary>
 public sealed class PropertyBinding : PropertyBindingBase
 {
     private readonly IBindingPath _sourcePath;

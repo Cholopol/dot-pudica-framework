@@ -1,18 +1,28 @@
 ## Highlights
 
-- Fixed popups/dialogs briefly flashing at the scene origin `(0,0)` before fading in: `Create` (and pooled recycle) now set `Visible = false`, and `OnShow` runs on enter-animation **start**, before the window becomes visible — layout/centering done in `OnShow` is never seen by the player.
-- Binding source generator migrated to the semantic `ForAttributeWithMetadataName` API: fully qualified attribute names (e.g. `[DotPudica.Godot.Views.DotPudicaView]`) now generate bindings, and views that inherit `[DotPudicaView]` from a base class get their own member bindings generated as overrides.
+- Static service lookup is gone: `IServiceHost` and `NodeServiceExtensions.GetServices()` resolve services from the nearest host in the scene tree, while `SceneContextHost` opens nested scopes. The bootstrap owns the root provider, and the source generator, `[Inject]`, and ViewModel constructors all use that same provider.
+- The addon is smaller and cleaner: 12 single-type C# files (and their `.uid` files) were merged into their owning files, scattered enums were collected into `Core/Enums.cs` and `Godot/Enums.cs`, and XML docs were trimmed to one English sentence on public API only.
+- Same-instance DI binds (`TryBind` / `ReplaceBind` / `TryEnumerateBind`), idle-instance pool release, and `System.Text.Json` cache clearing on ALC unload round out this release.
 
 ## Changes
 
-- **Window Lifecycle**: `GodotWindow` sets `Visible = false` in its constructor, after `OnCreate`, and on pooled reset, so `AddChild` of a hidden window never paints it at the default origin.
-- **Window Lifecycle**: `OnShow()` is now invoked from the enter transition `OnStart` (before `Visible = true`) instead of `OnEnd` (after the fade). Do Popup/Dialog centering and z-order layout in `OnShow`; to run logic after the fade completes, subscribe to `StateChanged` (`EnterAnimationEnd` / `Activated`).
-- **Source Generator**: Attribute discovery now uses `ForAttributeWithMetadataName` instead of syntax-text matching, correctly resolving fully qualified / aliased / `global::`-prefixed `[DotPudicaView]`, `[BindTo]`, `[BindCommand]`, and `[ItemsSource]` usages.
-- **Source Generator**: A partial class without its own `[DotPudicaView]` that inherits the attributed ViewModel from a base view (e.g. `ChildView : BaseView`) now emits `protected override void __DotPudicaInitializeBindingsCore()` that calls `base.__DotPudicaInitializeBindingsCore()` first, with no duplicated runtime field.
-- **Source Generator**: Output is registered per view for finer incremental caching; member-bound views appearing via multiple attributes (`[BindTo]` / `[BindCommand]` / `[ItemsSource]`) are de-duplicated, and classes carrying their own `[DotPudicaView]` are never emitted twice.
-- **Docs**: Window skill and API tour document the new `OnShow` timing and the `Visible = false` guarantee, including a troubleshooting row for "popup fades in at top-left then jumps to center".
-- **Tests**: Added coverage for fully qualified `[DotPudicaView]` and inherited-attribute derived views; generator test harness now supports multiple generated sources.
+- **Dependency Injection**: Removed `ServiceLocator`, `IServiceBundle`, `IViewModelFactory` / `ISceneScope.ViewModels`, and the static `AppContext.Current`; `AppContext` now builds a `ServiceProvider` in `Initialize` and disposes it in `Dispose`.
+- **Dependency Injection**: Added `IServiceHost` and `GetServices()` (nearest host, walking this node and its parents); `SceneContextHost` implements it and builds its scope from `GetParent().GetServices()`, so hosts can nest.
+- **Dependency Injection**: Added `ServiceCollectionBindExtensions.TryBind/ReplaceBind/TryEnumerateBind` to bind interfaces to an already registered concrete instance, including `IEnumerable<TService>` registration.
+- **Source Generator**: Generated views capture one `GetServices(this)` provider, pass it to `CreateViewModel(__services)`, and resolve constructor dependencies with `__services.GetRequiredService<T>()`; the static `__DotPudicaResolveService<T>()` helper is gone.
+- **Source Generator**: `FindMember` walks base types when resolving `[Subscribe]` event paths; `TypeDisplay.ForCode()` emits `global::`-qualified names so generated code cannot collide with host namespaces.
+- **ALC / Lifecycle**: `FrameworkRuntime.Reset()` no longer resets a static locator and now clears the internal `System.Text.Json` serializer cache; the unload hook only clears `GodotTargetProxyFactory`.
+- **Object Pool**: Added `IObjectPool.Release()` and `IObjectFactory<T>.Release(T)` to drop idle instances while leaving the pool usable; `NodeFactory` / `SceneFactory` free idle Godot nodes immediately.
+- **Window Lifecycle**: `GodotWindowManager.Forget(window, fromExitTree)` skips pooling for a window already leaving the scene tree, preventing duplicate recycling.
+- **Plugin / Tooling**: `plugin.gd` now delegates host `.csproj` block sync, enabled-plugin checks, and `.gdignore` creation to the reusable `host_sync.gd`; host project lookup prefers `dotnet/project/assembly_name` and skips `addons/`; the addon gains `icon="icon.svg"` plus a new icon.
+- **API Surface**: Merged `BindCommandAttribute` / `ItemsSourceAttribute` into `BindToAttribute.cs`, the interaction request pair into `InteractionRequest.cs`, messages into `MessageBus.cs`, pool interfaces into `ObjectPool.cs`, and the unload hook into `AppContext.cs`, removing the matching `.uid` files.
+- **Docs**: README (EN/ZH) and the Skills capabilities / references / workflows now describe the `IServiceHost` bootstrap, `GetServices()`, `host.Services.GetRequiredService<T>()`, and initializing in `_EnterTree` before children enter.
+- **Samples / Tests**: Showcase bootstrap implements `IServiceHost`, all `AppContext.Current` call sites were migrated, `ServiceLocator` tests were removed, generator assertions were updated, and custom `IObjectFactory` types implement `Release`.
+- **Housekeeping**: Public API comments are a single English sentence and internal types carry no docs; stale `.gitkeep` placeholders and the unused root `VERSION` file were removed, CI now checks `plugin.cfg` only, and the addon version is `1.1.4`.
 
 ## Breaking / migration
 
-- No API or binary break. Note the **behavioral change** in `OnShow` timing: it now runs while the window is still hidden. If your override previously assumed the enter animation had finished, move that logic to a `StateChanged` subscription on `EnterAnimationEnd` / `Activated`.
+- `ServiceLocator`, `IServiceBundle`, `IViewModelFactory`, `ISceneScope.ViewModels`, and `AppContext.Current` are removed. Implement `IServiceHost` on the bootstrap node (`Services => _app.Services`), call `AppContext.Initialize` from `_EnterTree`, and resolve with `this.GetServices()` / `[Inject]` / constructor injection; recompilation is required.
+- `SceneContextHost` requires its parent to be an `IServiceHost` — mount it under the bootstrap or another host. Replace `host.Scope.ViewModels.Create<T>()` in `[ViewModelFactory]` methods with `host.Services.GetRequiredService<T>()`.
+- `IObjectFactory<T>` gained `Release(T)`: implement it in every custom factory (the built-in `NodeFactory` / `SceneFactory` already do), otherwise the build fails with `CS0535`.
+- Views must be under a host before `_Ready` because `GetServices()` walks the tree; pooled views re-resolve on their next `_Ready`. Code that resolved from the static root provider may now receive a scene-scoped service instead.

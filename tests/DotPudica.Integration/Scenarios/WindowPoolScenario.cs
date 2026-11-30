@@ -21,16 +21,8 @@ public sealed class WindowPoolScenario : IIntegrationScenario
         AppContext? app = null;
         try
         {
-            try
-            {
-                _ = AppContext.Current;
-            }
-            catch (InvalidOperationException)
-            {
-                app = new AppContext().Initialize(null, wm);
-            }
-
-            var manager = app?.WindowManager ?? wm;
+            app = new AppContext().Initialize(null, wm);
+            var manager = app.WindowManager;
             manager.ConfigurePool<PooledWindow>(maxSize: 2);
 
             // ---- First cycle: fresh pooled window ----

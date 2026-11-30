@@ -5,7 +5,7 @@ namespace DotPudica.SourceGenerator;
 internal static class TypeDisplay
 {
     private static readonly SymbolDisplayFormat Code = new(
-        globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Omitted,
+        globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Included,
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
         genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
         miscellaneousOptions:

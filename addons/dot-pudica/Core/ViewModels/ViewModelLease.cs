@@ -1,15 +1,5 @@
 namespace DotPudica.Core.ViewModels;
 
-/// <summary>
-/// External: unbind only. Owned: also Dispose the ViewModel (if <see cref="IDisposable"/>) on release.
-/// </summary>
-public enum ViewModelOwnership
-{
-    External,
-    Owned
-}
-
-/// <summary>Pairs a ViewModel with ownership for Runtime teardown.</summary>
 internal sealed class ViewModelLease<TViewModel> : IDisposable
     where TViewModel : class
 {

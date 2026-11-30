@@ -1,18 +1,5 @@
 namespace DotPudica.Core.Logging;
 
-public enum LogLevel
-{
-    Debug,
-    Info,
-    Warn,
-    Error,
-    Fatal
-}
-
-/// <summary>
-/// Lightweight log abstraction without a Microsoft.Extensions.Logging dependency,
-/// so hosts can swap backends (Godot, console, etc.).
-/// </summary>
 public interface ILog
 {
     bool IsDebugEnabled { get; }
@@ -48,9 +35,7 @@ public static class LogManager
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
     }
 
-    /// <summary>
-    /// Restore the default console factory so host-specific factories do not pin the ALC.
-    /// </summary>
+    /// <summary>Restore the default console factory so host-specific factories do not pin the ALC.</summary>
     public static void Reset()
     {
         _factory = new DefaultLogFactory();

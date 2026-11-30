@@ -4,11 +4,6 @@ using DotPudica.Godot.ObjectPool;
 
 namespace DotPudica.Godot.Views;
 
-/// <summary>
-/// Godot window manager. Owns stack policy, QueuedPopup FIFO, and Full restore.
-/// Scene-tree parenting is the host's job (<c>Prepare*</c>); orphan windows fall back to <see cref="AddChild"/>.
-/// Manager policy branches only on <see cref="WindowType.Full"/> and <see cref="WindowType.QueuedPopup"/>.
-/// </summary>
 public partial class GodotWindowManager : Node, IWindowManager
 {
     private readonly List<IWindow> _windows = new();
@@ -30,28 +25,16 @@ public partial class GodotWindowManager : Node, IWindowManager
 
     private readonly Dictionary<Type, WindowPoolEntry> _pools = new();
 
-    /// <inheritdoc />
     public event EventHandler? StackChanged;
 
-    /// <inheritdoc />
     public IWindow? Current => _windows.Count > 0 ? _windows[^1] : null;
 
-    /// <inheritdoc />
-    /// <remarks>
-    /// Returns a snapshot copy so callers can safely dismiss while enumerating.
-    /// </remarks>
     public IReadOnlyList<IWindow> Stack
         => _windows.Count == 0 ? Array.Empty<IWindow>() : _windows.ToArray();
 
-    /// <inheritdoc />
     public int QueuedCount => _queuedPopups.Count;
 
-    /// <summary>
-    /// Show window. Handles by WindowType:
-    /// - Full: hide previous window (or finish its dismiss)
-    /// - Popup / Dialog / Progress: overlay stack (same policy)
-    /// - QueuedPopup: enqueue while another QueuedPopup is visible, or while stack top is still a QueuedPopup (incl. hidden)
-    /// </summary>
+    /// <summary>Show window.</summary>
     public ITransition Show(IWindow window, bool ignoreAnimation = false)
     {
         if (window.WindowType == WindowType.QueuedPopup && ShouldEnqueueQueuedPopup())
@@ -61,7 +44,6 @@ public partial class GodotWindowManager : Node, IWindowManager
             return CompletedTransition.Instance;
         }
 
-        // Full: passivate previous window (Hide, or ForceComplete an in-flight Dismiss).
         if (window.WindowType == WindowType.Full &&
             Current is { } previous &&
             !ReferenceEquals(previous, window) &&
@@ -86,7 +68,6 @@ public partial class GodotWindowManager : Node, IWindowManager
             added = true;
         }
 
-        // Orphan fallback — hosts should Prepare* before Show when they own parenting.
         if (window is Node node && node.GetParent() == null)
             AddChild(node);
 
@@ -234,12 +215,11 @@ public partial class GodotWindowManager : Node, IWindowManager
 
     private void OnWindowStateChanged(object? sender, WindowStateEventArgs e)
     {
-        // Membership unchanged, but stack entry status (e.g. "closing") changed.
         if (e.NewState == WindowState.DismissBegin)
             RaiseStackChanged();
     }
 
-    internal void Forget(IWindow window)
+    internal void Forget(IWindow window, bool fromExitTree = false)
     {
         window.WindowDismissed -= OnWindowDismissed;
         window.StateChanged -= OnWindowStateChanged;
@@ -255,15 +235,14 @@ public partial class GodotWindowManager : Node, IWindowManager
 
         ProcessQueuedPopups();
         RaiseStackChanged();
-        RecycleIfPooled(window);
+        RecycleIfPooled(window, fromExitTree);
     }
 
-    /// <summary>
-    /// Recycles a dismissed pooled window: detach → reset → cache; QueueFree when the pool
-    /// is gone (manager disposed pools) or full.
-    /// </summary>
-    private void RecycleIfPooled(IWindow window)
+    private void RecycleIfPooled(IWindow window, bool fromExitTree)
     {
+        if (fromExitTree)
+            return;
+
         if (window is not GodotWindow gw || !gw.IsPooled)
             return;
         if (!_pools.TryGetValue(window.GetType(), out var entry))
@@ -274,11 +253,11 @@ public partial class GodotWindowManager : Node, IWindowManager
 
         if (gw.GetParent() is { } parent)
         {
-            parent.RemoveChild(gw);   // _ExitTree triggers RecycleView (unbinds, disconnects VM, and requests ready).
+            parent.RemoveChild(gw);
         }
         else
         {
-            gw.RequestReady();        // Fallback re-arming when _ExitTree is not triggered without a parent.
+            gw.RequestReady();
         }
         gw.ResetForReuse();
         entry.Pool.Free(gw);
@@ -317,10 +296,6 @@ public partial class GodotWindowManager : Node, IWindowManager
         }
     }
 
-    /// <summary>
-    /// Enqueue when a QueuedPopup is already visible, or when stack top is still a QueuedPopup
-    /// (including hidden — preserves FIFO after <see cref="Hide"/>).
-    /// </summary>
     private bool ShouldEnqueueQueuedPopup()
         => HasVisibleQueuedPopup()
            || Current is { WindowType: WindowType.QueuedPopup, Dismissed: false };
@@ -348,8 +323,6 @@ public partial class GodotWindowManager : Node, IWindowManager
 
     private void RaiseStackChanged()
     {
-        // Coalesce while draining so StackChanged handlers that Dismiss/Clear/Show
-        // cannot re-enter ProcessQueuedPopups and skip remaining queue items.
         if (_draining)
         {
             _stackChangedDuringDrain = true;

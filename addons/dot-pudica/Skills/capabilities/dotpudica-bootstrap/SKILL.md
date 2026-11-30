@@ -1,6 +1,6 @@
 ---
 name: dotpudica-bootstrap
-description: Set up or verify the DotPudica framework inside a Godot .NET project: enabling the plugin, checking the injected csproj snippet, creating the AppContext bootstrap node (Initialize/Dispose), wiring GodotWindowManager. Use whenever the project has no bootstrap yet, the DotPudica plugin does not work, AppContext.Current throws, or before building any page or window. Also applies when a csproj is missing the DotPudica:Begin/End block.
+description: Set up or verify the DotPudica framework inside a Godot .NET project: enabling the plugin, checking the injected csproj snippet, creating the AppContext bootstrap node (Initialize/Dispose) as an IServiceHost, wiring GodotWindowManager. Use whenever the project has no bootstrap yet, the DotPudica plugin does not work, GetServices throws, or before building any page or window. Also applies when a csproj is missing the DotPudica:Begin/End block.
 ---
 
 # dotpudica-bootstrap
@@ -35,13 +35,17 @@ If there is no match, disable and re-enable the plugin, then re-check.
 
 ```csharp
 using DotPudica.Godot;
+using DotPudica.Godot.Views;
 using Godot;
 using Microsoft.Extensions.DependencyInjection;
 using AppContext = DotPudica.Godot.AppContext;
 
-public partial class GameBootstrap : Node
+public partial class GameBootstrap : Node, IServiceHost
 {
     private AppContext? _app;
+
+    public IServiceProvider Services => _app?.Services
+        ?? throw new InvalidOperationException("AppContext is not initialized.");
 
     public override void _EnterTree()
     {
@@ -63,8 +67,9 @@ public partial class GameBootstrap : Node
 4. Main scene node tree requirements:
 
 - The bootstrap must live on the main scene's resident branch (or as an Autoload), not on a page that can be freed.
-- The `WindowManager` child node may be placed in the editor, or created at runtime by the bootstrap itself (a private `EnsureWindowManager` helper that returns the existing `"WindowManager"` node or adds a new `GodotWindowManager` one). `Initialize` accepts a null `windowManagerNode`, but then `AppContext.WindowManager` and `IWindowManager` resolution throw.
-- Checkpoints: `AppContext.Initialize` must finish before any `Show` / `ShowPooled` call and before any `SceneContextHost` enters the tree; `Initialize` may run only once per process (a repeated call throws).
+- The bootstrap node implements `IServiceHost`. Child nodes resolve services with `GetServices()`.
+- The `WindowManager` child node may be placed in the editor, or created at runtime by the bootstrap itself (a private `EnsureWindowManager` helper that returns the existing `"WindowManager"` node or adds a new `GodotWindowManager` one). Pass that node into `Initialize` so `IWindowManager` can be resolved. `Initialize` accepts a null `windowManagerNode`, but then `AppContext.WindowManager` and `IWindowManager` resolution throw.
+- Checkpoints: call `Initialize` from `_EnterTree` so it finishes before children enter the tree and before any `SceneContextHost` enters the tree. Open the first window from `_Ready` (`Show` / `ShowPooled`). A child added while the parent is still inside `_EnterTree` gets `_EnterTree` immediately, but its `_Ready` waits until the parent returns, so `OnShow` would run before `OnViewReady`. `Initialize` may run only once per `AppContext` instance (a repeated call throws).
 
 ## Output Contract
 
@@ -72,13 +77,13 @@ Deliverable = plugin enabled + the `DotPudica:Begin`/`End` block present in the 
 
 - `dotnet build` passes with no DOTPUDICA diagnostics (look up any that appear in `references/diagnostics.md`).
 - Editor F5 runs without bootstrap exceptions.
-- `AppContext.Current` is accessible and `AppContext.Current.Services` resolves.
+- A node under the bootstrap resolves `GetServices()` to the same provider `Initialize` built.
 
 ## Failure Handling
 
 | Symptom | Fix action |
 |---|---|
-| `AppContext.Current` throws `InvalidOperationException` ("AppContext is not initialized...") | No `Initialize` call has completed yet — write/verify the bootstrap and its placement in the scene tree. |
+| `GetServices()` throws `InvalidOperationException` ("No IServiceHost found above ...") or the host `Services` getter throws ("AppContext is not initialized.") | The node is not under an `IServiceHost`, or `Initialize` has not finished. Implement `IServiceHost` on the bootstrap and call `Initialize` from `_EnterTree`. |
 | `Initialize` throws on a second call ("can only be initialized once...") | The process already initialized — the call site is a duplicate; keep exactly one bootstrap. |
 | `Select-String "DotPudica:Begin"` finds nothing in the `.csproj` | The plugin is not enabled or its injection ran before the project was fully reloaded — enable/re-enable the plugin (Project Settings → Plugins → DotPudica) and re-check. |
 | `AppContext.WindowManager` access throws ("WindowManager is not configured...") | `Initialize` was called without the manager node — pass the `GodotWindowManager` node, or let the bootstrap create one. |
@@ -87,5 +92,5 @@ Compile-time DOTPUDICA diagnostics (e.g. `DOTPUDICA046` for missing `_Ready`/`_E
 
 ## References
 
-- `references/api-tour.md` — section 1 (AppContext): `Initialize`/`Dispose`/`Current` signatures and constraints; section 3 (GodotWindowManager) for what the manager requires once wired.
-- Related skills: `dotpudica-view` (pages/windows consume `AppContext.Current.Services`), `dotpudica-route` (chooses which skill a task needs).
+- `references/api-tour.md` — section 1 (AppContext, `IServiceHost`, `GetServices`) and section 3 (GodotWindowManager).
+- Related skills: `dotpudica-view` (pages resolve `[Inject]` through `GetServices()`), `dotpudica-route` (chooses which skill a task needs).

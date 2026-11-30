@@ -221,7 +221,7 @@ When a Godot .NET project is created, a host `.csproj` is generated next to `pro
 
 ### C. Application context (minimal Bootstrap)
 
-Initialize once on the earliest node to enter the tree in the main scene (or an Autoload). There is only one instance for the process lifetime. The window manager is optional — pass `null` when you have no dialogs.
+Initialize once on the earliest node to enter the tree in the main scene (or an Autoload). That node owns the `AppContext` and implements `IServiceHost`. The window manager is optional — pass `null` when you have no dialogs.
 
 ```csharp
 using DotPudica.Godot;
@@ -230,9 +230,12 @@ using Godot;
 using Microsoft.Extensions.DependencyInjection;
 using AppContext = DotPudica.Godot.AppContext;
 
-public partial class GameBootstrap : Node
+public partial class GameBootstrap : Node, IServiceHost
 {
     private AppContext? _app;
+
+    public IServiceProvider Services => _app?.Services
+        ?? throw new InvalidOperationException("AppContext is not initialized.");
 
     public override void _EnterTree()
     {
@@ -257,7 +260,7 @@ public partial class GameBootstrap : Node
 }
 ```
 
-> **Note**: `SceneContextHost` does not appear in the scene automatically — attach it manually when needed; and **before** any Host enters the tree, `AppContext.Initialize` must already have completed.
+> **Note**: `SceneContextHost` does not appear in the scene automatically — attach it under this bootstrap when needed. Its parent must already be an `IServiceHost`, so `AppContext.Initialize` finishes in the bootstrap `_EnterTree` before any host child enters the tree. Child nodes resolve services with `GetServices()`.
 
 ### D. Minimal View + ViewModel
 
@@ -310,14 +313,14 @@ omitting them reports `DOTPUDICA046`.
 | `partial void OnViewReady()`                                    | Optional hook: build UI (VM does not exist yet)                   |
 | `partial void OnViewModelBound()`                               | Optional hook: VM is ready and non-null — navigate, start services |
 | `partial void OnViewDisposing()`                                | Optional hook: VM still accessible — cancel scope, manual cleanup |
-| `[Inject]` field/property                                       | Inject services from `AppContext.Current.Services` before `OnViewReady` |
+| `[Inject]` field/property                                       | Resolve from the nearest `IServiceHost` via `GetServices()` before `OnViewReady` |
 | `[ViewModelFactory]` method                                     | Constrained factory for VMs whose ctor cannot be fully resolved from DI |
 | `[Subscribe("Event")]` method                                   | Auto-subscribe to VM events after bind; auto-unsubscribe on dispose (eliminates the most common leak) |
 | `[DotPudicaView(..., AutoInitialize = false)]`                  | Shared panel: skip generated VM create/bind; keep manual `SetViewModel`/`DotPudicaInitialize` |
 | `[DotPudicaView(..., Ownership = ViewModelOwnership.External)]` | Default `Owned`; with `External`, dispose does not Dispose the VM |
 
 **Rules**: when the VM has exactly one public constructor and every parameter is an interface type, the generator emits a compile-time factory
-`new T(services.GetRequiredService<...>())` (zero reflection, AOT-friendly); non-interface parameters / multiple constructors
+`new T(__services.GetRequiredService<...>())`, where `__services` is `GetServices()` on the view (nearest `IServiceHost`). Non-interface parameters / multiple constructors
 require a `[ViewModelFactory]` method, otherwise `DOTPUDICA040` / `DOTPUDICA041`.
 
 ### E. Acceptance checks
@@ -386,32 +389,33 @@ After attach: entering the tree creates a DI child scope and cancellation domain
 
 **Design essence: obtain VMs from the Host.**
 
-- **Root DI and scene DI have different lifetimes.** By default the generator builds VMs from the `AppContext` root container; scene Transient / Scoped dependencies must resolve from the current Host’s `IServiceScope`, or they leak across scenes / into the next scene.
-- **The View decides when to create; the Host decides where to create from.** `[ViewModelFactory]` is the meeting point: the factory explicitly locates the Host (e.g. `GetParent()`), then `host.Scope.ViewModels.Create<T>()`.
-- **Ownership still belongs to the View.** The Host only supplies Scope; it does not hold page VMs. Pages default to Owned; on exit, child Views Dispose VMs first, then the parent Host tears down Scope (Godot guarantees children `_ExitTree` before parent).
-- **The Node tree and DI can only meet on the View side.** `ISceneScope` is not registered in the root container, and VMs do not reference Godot; the factory method on the View is what can see both the Host on the tree and DI `Create`.
-- **Host stays optional.** Without scene isolation, keep using the root factory / `new`; rooms, matchmaking, etc. layer this on.
-- `SceneContextHost`’s role is **inside this scene’s DI boundary, assemble a short-lived VM via DI** — automatic injection with the same lifetime as the scene.
+- **Root DI and scene DI have different lifetimes.** The generator resolves constructor dependencies and `[Inject]` members from `GetServices()` — the nearest `IServiceHost`. A page under the bootstrap uses the root provider; a page under a `SceneContextHost` uses that scene scope.
+- **The View decides when to create; the Host decides where to create from.** A DI-shaped ViewModel under the host is created automatically. `[ViewModelFactory]` is for every other shape: the factory locates the host and calls `host.Services.GetRequiredService<T>()`.
+- **Ownership still belongs to the View.** The Host only supplies the scope; it does not hold page VMs. Pages default to Owned; on exit, child Views Dispose VMs first, then the parent Host tears down Scope (Godot guarantees children `_ExitTree` before parent).
+- **The Node tree and DI meet on the View.** `GetServices()` walks from the view to the nearest host. ViewModels stay free of Godot types.
+- **Host stays optional.** Without scene isolation, pages under the bootstrap resolve from the root provider. Rooms and matchmaking add a `SceneContextHost` under that bootstrap.
+- `SceneContextHost` **opens a short-lived DI boundary for its subtree**. It is itself an `IServiceHost`. Its parent must already be an `IServiceHost`.
 
 Recommended node tree:
 
 ```text
-RoomRoot (script: SceneContextHost)    ← you attach here manually
-  └── YourPage                     ← pages that need Scope live under this subtree
+Main (GameBootstrap : IServiceHost)
+  └── RoomRoot (SceneContextHost)    ← parent is already a host
+        └── YourPage                 ← GetServices() resolves this scope
 ```
 
 ```csharp
-// Register AddTransient<MatchViewModel>() first; place the page under a SceneContextHost subtree
+// Register AddTransient<MatchViewModel>() first. Use a factory when the constructor is not DI-shaped.
 [ViewModelFactory]
 private MatchViewModel CreateMatch()
 {
     var host = GetParent() as SceneContextHost
         ?? throw new InvalidOperationException("Place the page under a SceneContextHost subtree, or locate the Host yourself");
-    return host.Scope.ViewModels.Create<MatchViewModel>();
+    return host.Services.GetRequiredService<MatchViewModel>();
 }
 ```
 
-- `host.Scope`: scene-level DI
+- `host.Services` / `host.Scope.Services`: scene-level DI
 - `host.Operations`: cancel async when leaving the scene\
   Reference: `samples/Showcase/Gallery/ScopesAndDi`, `MiniGame/Match`.
 
@@ -563,10 +567,13 @@ using Godot;
 using Microsoft.Extensions.DependencyInjection;
 using AppContext = DotPudica.Godot.AppContext;
 
-public partial class GameBootstrap : Node
+public partial class GameBootstrap : Node, IServiceHost
 {
     private AppContext? _app;
     private GodotWindowManager? _windowManager;
+
+    public IServiceProvider Services => _app?.Services
+        ?? throw new InvalidOperationException("AppContext is not initialized.");
 
     /// <summary>Global window manager (available after AppContext.Initialize).</summary>
     public GodotWindowManager WindowManager => _windowManager
@@ -625,8 +632,8 @@ Key points:
 
 - **Persistent branch only**: Bootstrap and WindowManager must live under the main scene root / Autoload — not under a page branch that is unloaded on scene change.
 - **Order**: `AppContext.Initialize` and `ConfigurePool` complete before any `Show` / `ShowPooled`; `Initialize` must be done before any `SceneContextHost` enters the tree.
-- **Once**: `AppContext` initializes once per process; repeating `Initialize` throws; accessing `Current` before init throws.
-- **DI-injectable**: `Initialize` registers the manager as an `IWindowManager` singleton — pages can take `[Inject] IWindowManager` instead of statically accessing `AppContext.Current.WindowManager`.
+- **Once per instance**: call `Initialize` once on that `AppContext`; a second call throws until `Dispose`.
+- **DI**: the bootstrap is the root `IServiceHost`. `Initialize` registers the manager as an `IWindowManager` singleton. Pages use `[Inject] IWindowManager` or `GetServices().GetRequiredService<IWindowManager>()`.
 - **Pools cross scenes**: window pools are manager-level; recycled nodes can be reused in any scene. To clear windows left on the stack from an old scene at a switch point, call `wm.Clear(predicate)` (or `wm.Clear()`, which also destroys the pool cache).
 - **Autoload alternative**: if you do not want Bootstrap in the main scene, put the same logic in an Autoload singleton node’s `_EnterTree` (Autoload persists across scenes — same process-level semantics).
 

@@ -20,7 +20,6 @@ public class GodotTransition : ITransition
         _target = target;
     }
 
-    /// <summary>Target modulate alpha for the default fade tween (1 = fade in, 0 = fade out).</summary>
     internal GodotTransition FadeTo(float alpha)
     {
         _fadeTarget = alpha;
@@ -54,10 +53,7 @@ public class GodotTransition : ITransition
         return _tcs.Task;
     }
 
-    /// <summary>
-    /// Kill any running tween so Callable.From callbacks do not pin the ALC across unload.
-    /// Does not invoke <see cref="OnEnd"/> — use <see cref="ForceComplete"/> to finish a transition.
-    /// </summary>
+    /// <summary>Kill any running tween so Callable.From callbacks do not pin the ALC across unload.</summary>
     public void Cancel()
     {
         KillTween();
@@ -68,10 +64,7 @@ public class GodotTransition : ITransition
         _tcs = null;
     }
 
-    /// <summary>
-    /// Abort the running tween (if any), snap to the fade target, and invoke completion callbacks.
-    /// Only valid after <see cref="Execute"/> has started the transition.
-    /// </summary>
+    /// <summary>Completes the running tween immediately with its callbacks.</summary>
     public void ForceComplete()
     {
         KillTween();
@@ -90,7 +83,6 @@ public class GodotTransition : ITransition
             return;
         }
 
-        // Fade-in starts from transparent so the tween is visible.
         if (_fadeTarget >= 1f)
             ApplyAlpha(0f);
 
@@ -132,11 +124,6 @@ public class GodotTransition : ITransition
     }
 }
 
-/// <summary>
-/// Already-finished transition for cases like QueuedPopup enqueue (accepted into queue, not shown yet).
-/// Does not touch any <see cref="Control"/>. Late <see cref="OnStart"/>/<see cref="OnEnd"/>
-/// callbacks run synchronously (enqueue completion ≠ window displayed).
-/// </summary>
 internal sealed class CompletedTransition : ITransition
 {
     public static CompletedTransition Instance { get; } = new();

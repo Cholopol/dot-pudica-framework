@@ -11,9 +11,6 @@ public interface IBindingPath<TValue> : IDisposable
     event EventHandler? ValueChanged;
 }
 
-/// <summary>
-/// Type-erased path, separate from <see cref="IBindingPath{TValue}"/> to avoid CS0695 when a class implements both.
-/// </summary>
 public interface IBindingPath : IDisposable
 {
     void Bind(object? source);
@@ -23,10 +20,6 @@ public interface IBindingPath : IDisposable
     event EventHandler? ValueChanged;
 }
 
-/// <summary>
-/// Compile-time delegates + INPC chain; no expression trees or reflection (AOT/trimming safe).
-/// Intermediate path segments must be reference types (enforced by the source generator).
-/// </summary>
 public sealed class TypedBindingPath<TSource, TValue> : IBindingPath<TValue>, IBindingPath
     where TSource : class
 {
@@ -152,7 +145,6 @@ public sealed class TypedBindingPath<TSource, TValue> : IBindingPath<TValue>, IB
         if (_source is null)
             return;
 
-        // Leaf change: notify without rebuilding the chain
         if (segmentIndex >= _segments.Length - 1)
         {
             ValueChanged?.Invoke(this, EventArgs.Empty);

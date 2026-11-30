@@ -2,9 +2,6 @@ using CommunityToolkit.Mvvm.Messaging;
 
 namespace DotPudica.Core.Messaging;
 
-/// <summary>
-/// Facade over CommunityToolkit Messenger. Prefer <see cref="Default"/> (weak) unless you need strong refs and will Unregister manually.
-/// </summary>
 public static class MessageBus
 {
     public static IMessenger Default => WeakReferenceMessenger.Default;
@@ -35,5 +32,40 @@ public static class MessageBus
     {
         WeakReferenceMessenger.Default.Reset();
         StrongReferenceMessenger.Default.Reset();
+    }
+}
+
+public abstract class MessageBase
+{
+    public object? Sender { get; init; }
+}
+
+public sealed class ValueChangedMessage<T> : MessageBase
+{
+    public T Value { get; }
+    public ValueChangedMessage(T value, object? sender = null)
+    {
+        Value = value;
+        Sender = sender;
+    }
+}
+
+public sealed class RequestMessage<TResponse> : CommunityToolkit.Mvvm.Messaging.Messages.RequestMessage<TResponse>
+{
+    public object? Sender { get; init; }
+}
+
+public sealed class AsyncRequestMessage<TResponse> : CommunityToolkit.Mvvm.Messaging.Messages.AsyncRequestMessage<TResponse>
+{
+    public object? Sender { get; init; }
+}
+
+public sealed class NotificationMessage : MessageBase
+{
+    public string Key { get; }
+    public NotificationMessage(string key, object? sender = null)
+    {
+        Key = key;
+        Sender = sender;
     }
 }

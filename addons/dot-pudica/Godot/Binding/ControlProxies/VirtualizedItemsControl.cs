@@ -8,10 +8,6 @@ using Godot;
 
 namespace DotPudica.Godot.Binding.ControlProxies;
 
-/// <summary>
-/// Fixed-height, viewport-driven list control. Unlike <see cref="ContainerItemsProxy"/>,
-/// it keeps only the visible item window (plus overscan) in the scene tree.
-/// </summary>
 public partial class VirtualizedItemsControl : ScrollContainer
 {
 	private readonly Dictionary<int, Control> _activeItems = new();
@@ -36,7 +32,6 @@ public partial class VirtualizedItemsControl : ScrollContainer
 	[Export(PropertyHint.Range, "1,1024,1")]
 	public int RecycleCapacity { get; set; } = 64;
 
-	/// <summary>Visible viewport item nodes only (excludes recycled).</summary>
 	public int ActiveItemCount => _activeItems.Count;
 
 	public override void _Ready()
@@ -48,7 +43,6 @@ public partial class VirtualizedItemsControl : ScrollContainer
 	{
 		base._EnterTree();
 		HookSignals();
-		// Reparent / on re-entering the tree, _Ready will not run again, so restore the visible viewport.
 		if (_itemScene is not null && _items is not null)
 			Refresh(rebindData: true, refreshGeometry: true);
 	}
@@ -57,7 +51,6 @@ public partial class VirtualizedItemsControl : ScrollContainer
 	{
 		UnhookSignals();
 		ClearActiveItems();
-		// Only dispose the pool on actual destruction; temporary leaves (e.g., Reparent) must preserve the Configure result.
 		if (IsQueuedForDeletion())
 		{
 			_pool?.Dispose();
@@ -89,11 +82,7 @@ public partial class VirtualizedItemsControl : ScrollContainer
 		_signalsHooked = false;
 	}
 
-	/// <summary>
-	/// Configures the item scene once before the control receives a collection.
-	/// Every scene root must derive from <see cref="Control"/>.
-	/// The bound collection can only be modified on the UI thread; background threads should submit snapshots via IUiDispatcher before refreshing.
-	/// </summary>
+	/// <summary>Configures the item scene once before the control receives a collection.</summary>
 	public void Configure(PackedScene itemScene, Func<ICommand?>? itemCommandProvider = null)
 	{
 		if (_itemScene is not null)

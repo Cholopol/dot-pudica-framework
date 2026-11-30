@@ -2,12 +2,6 @@ using Godot;
 
 namespace DotPudica.Godot.Views;
 
-/// <summary>
-/// Godot window base class. Adds window lifecycle management on top of Control.
-/// Supports Create → Show → Activate → Passivate → Hide → Dismiss.
-/// Fine-grained <see cref="WindowState"/> Begin/End markers fire synchronously inside a single
-/// transition callback (no separate sub-animations).
-/// </summary>
 public abstract partial class GodotWindow : Control, IWindow
 {
     private WindowState _state = WindowState.None;
@@ -27,13 +21,8 @@ public abstract partial class GodotWindow : Control, IWindow
     public WindowType WindowType { get; set; } = WindowType.Full;
     public IWindowManager? WindowManager { get; set; }
 
-    /// <summary>True when allocated from a manager pool: Dismiss recycles the node instead of freeing it.</summary>
     internal bool IsPooled { get; set; }
 
-    /// <summary>
-    /// Resets lifecycle to Uncreated (no StateChanged events) so the next Show()/Create() drives cleanly.
-    /// _ready re-arming lives in the generated RecycleView (RequestReady).
-    /// </summary>
     internal void ResetForReuse()
     {
         _state = WindowState.None;
@@ -41,7 +30,6 @@ public abstract partial class GodotWindow : Control, IWindow
         Visible = false;
     }
 
-    /// <summary>True while a dismiss transition is in flight (OnStart done, OnEnd not yet).</summary>
     public bool IsDismissing => State == WindowState.DismissBegin && !Dismissed;
 
     public WindowState State
@@ -156,16 +144,12 @@ public abstract partial class GodotWindow : Control, IWindow
         return transition;
     }
 
-    /// <summary>
-    /// Dismiss window. Repeated calls reuse the in-flight transition instead of
-    /// canceling it (which would drop <see cref="WindowDismissed"/>).
-    /// </summary>
+    /// <summary>Dismiss window.</summary>
     public ITransition Dismiss(bool ignoreAnimation = false)
     {
         if (Dismissed)
             throw new InvalidOperationException("Cannot dismiss a dismissed window.");
 
-        // Already dismissing — do not BeginTransition/Cancel the in-flight OnEnd.
         if (IsDismissing && _activeTransition is not null)
         {
             var active = _activeTransition;
@@ -197,7 +181,6 @@ public abstract partial class GodotWindow : Control, IWindow
                 QueueFree();
         });
 
-        // Already hidden: nothing to fade. Otherwise honor ignoreAnimation.
         if (!wasVisible || ignoreAnimation)
             transition.DisableAnimation(true);
 
@@ -211,15 +194,11 @@ public abstract partial class GodotWindow : Control, IWindow
         _activeTransition = null;
 
         if (WindowManager is GodotWindowManager manager)
-            manager.Forget(this);
+            manager.Forget(this, fromExitTree: true);
 
         base._ExitTree();
     }
 
-    /// <summary>
-    /// Drop the in-flight transition. A dismiss in progress is ForceCompleted
-    /// (so WindowDismissed still fires); other transitions are canceled.
-    /// </summary>
     private void AbortActiveTransition()
     {
         var active = _activeTransition;

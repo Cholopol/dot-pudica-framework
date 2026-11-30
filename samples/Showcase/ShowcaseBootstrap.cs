@@ -1,3 +1,4 @@
+using DotPudica.Godot;
 using DotPudica.Godot.Views;
 using Godot;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,10 +12,13 @@ namespace Samples.Showcase;
 /// Showcase bootstrap: initialize AppContext before any SceneContextHost enters the tree,
 /// and ensure GodotWindowManager exists for DI + navigation.
 /// </summary>
-public partial class ShowcaseBootstrap : Node
+public partial class ShowcaseBootstrap : Node, IServiceHost
 {
     private AppContext? _app;
     private GodotWindowManager? _windowManager;
+
+    public IServiceProvider Services => _app?.Services
+        ?? throw new InvalidOperationException("AppContext is not initialized.");
 
     public GodotWindowManager WindowManager => _windowManager
         ?? throw new InvalidOperationException("ShowcaseBootstrap is not in the tree yet.");

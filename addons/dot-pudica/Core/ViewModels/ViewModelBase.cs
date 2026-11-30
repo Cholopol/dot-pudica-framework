@@ -4,9 +4,6 @@ using DotPudica.Core.Logging;
 
 namespace DotPudica.Core.ViewModels;
 
-/// <summary>
-/// ObservableObject + weak messenger + logging. Dispose unregisters both messengers (ALC unload safety).
-/// </summary>
 public abstract class ViewModelBase : ObservableObject, IDisposable
 {
     private bool _disposed;
@@ -30,7 +27,6 @@ public abstract class ViewModelBase : ObservableObject, IDisposable
     {
         if (!_disposed)
         {
-            // Explicit unregister so ALC unload is not blocked by leftover handlers.
             WeakReferenceMessenger.Default.UnregisterAll(this);
             StrongReferenceMessenger.Default.UnregisterAll(this);
             OnDispose();

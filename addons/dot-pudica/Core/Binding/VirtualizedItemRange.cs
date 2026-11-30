@@ -1,6 +1,5 @@
 namespace DotPudica.Core.Binding;
 
-/// <summary>Inclusive-exclusive source index window currently backed by item views.</summary>
 public readonly record struct VirtualizedItemRange(int StartIndex, int EndIndex)
 {
     public int Count => EndIndex - StartIndex;

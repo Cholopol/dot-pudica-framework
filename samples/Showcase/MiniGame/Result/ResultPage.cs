@@ -1,5 +1,6 @@
 ﻿using DotPudica.Core.Binding.Attributes;
 using DotPudica.Core.Composition;
+using DotPudica.Godot;
 using DotPudica.Godot.Views;
 using Godot;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,7 +8,6 @@ using Samples.Showcase.MiniGame.Lobby;
 using Samples.Showcase.MiniGame.Login;
 using Samples.Showcase.Shared.Models;
 using Samples.Showcase.Shared.Services;
-using AppContext = DotPudica.Godot.AppContext;
 
 namespace Samples.Showcase.MiniGame.Result;
 
@@ -66,7 +66,7 @@ public partial class ResultPage : ShowcasePageWindow
     [Subscribe(nameof(ResultViewModel.BackToLoginRequested))]
     private void OnBackToLoginRequested()
     {
-        AppContext.Current.Services.GetRequiredService<IProfileService>().Logout();
+        this.GetServices().GetRequiredService<IProfileService>().Logout();
         var login = new LoginPage { WindowName = "Login" };
         ShowFullPage(login);
         RequireWindowManager().Dismiss(this);

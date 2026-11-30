@@ -1,22 +1,10 @@
-using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DotPudica.Core.Services;
 
-public interface IViewModelFactory
-{
-    TViewModel Create<TViewModel>() where TViewModel : ObservableObject;
-}
-
-/// <summary>
-/// Scene-level DI scope: create when the scene root enters the tree;
-/// dispose after View/Window release on leave (owns scoped services).
-/// </summary>
 public interface ISceneScope : IAsyncDisposable, IDisposable
 {
     IServiceProvider Services { get; }
-
-    IViewModelFactory ViewModels { get; }
 }
 
 public sealed class SceneScope : ISceneScope
@@ -27,12 +15,9 @@ public sealed class SceneScope : ISceneScope
     private SceneScope(IServiceScope scope)
     {
         _scope = scope;
-        ViewModels = new ServiceViewModelFactory(scope.ServiceProvider);
     }
 
     public IServiceProvider Services => _scope.ServiceProvider;
-
-    public IViewModelFactory ViewModels { get; }
 
     public static ISceneScope Create(IServiceProvider rootProvider)
     {
@@ -54,10 +39,4 @@ public sealed class SceneScope : ISceneScope
         Dispose();
         return ValueTask.CompletedTask;
     }
-}
-
-internal sealed class ServiceViewModelFactory(IServiceProvider services) : IViewModelFactory
-{
-    public TViewModel Create<TViewModel>() where TViewModel : ObservableObject
-        => services.GetRequiredService<TViewModel>();
 }

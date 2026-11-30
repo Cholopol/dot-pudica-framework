@@ -2,17 +2,12 @@ using System.Threading;
 
 namespace DotPudica.Core.Binding;
 
-/// <summary>
-/// Schedules target-side UI work. Core bindings depend only on this small contract,
-/// allowing host adapters to keep UI objects on their required thread.
-/// </summary>
 public interface IUiDispatcher
 {
     bool CheckAccess();
     void Post(Action action);
 }
 
-/// <summary>Shared dispatchers for headless tests and UI hosts with a synchronization context.</summary>
 public static class UiDispatcher
 {
     public static IUiDispatcher Immediate { get; } = new ImmediateUiDispatcher();
@@ -48,9 +43,6 @@ public static class UiDispatcher
     }
 }
 
-/// <summary>
-/// Owns bindings for one ViewModel. Setting <see cref="DataContext"/> rebinds all registered bindings.
-/// </summary>
 public class BindingContext : IDisposable
 {
     private readonly List<IBinding> _bindings = new();

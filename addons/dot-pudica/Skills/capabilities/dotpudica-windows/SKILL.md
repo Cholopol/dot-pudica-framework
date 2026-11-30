@@ -48,7 +48,7 @@ var dialog = new ConfirmDialog();
 dialog.Create(new Bundle().Set("title", "Delete?"));
 wm.Show(dialog);
 
-// On the View side, get the manager via [Inject] IWindowManager or AppContext.Current.WindowManager
+// On the View side, dismiss this window with Dismiss(), or resolve IWindowManager from this.GetServices() / constructor injection
 wm.Dismiss(dialog);
 ```
 

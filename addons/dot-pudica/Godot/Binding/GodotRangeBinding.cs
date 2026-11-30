@@ -3,28 +3,11 @@ using DotPudica.Core.Binding;
 
 namespace DotPudica.Godot.Binding;
 
-/// <summary>
-/// Desired value slots declaratively bindable on the Godot <see cref="global::Godot.Range"/> control.
-/// </summary>
-public enum RangeBindingProperty
-{
-    Value,
-    MinValue,
-    MaxValue
-}
-
-/// <summary>
-/// Coordinated write of desired values for Godot <see cref="global::Godot.Range"/>: Min/Max/Value bindings on the same control instance
-/// are committed in Min → Max → Value order regardless of registration or notification order; out-of-range desired values are clamped
-/// to the current Min/Max window before being written back.
-/// </summary>
 public static class GodotRangeBinding
 {
     private static readonly ConditionalWeakTable<global::Godot.Range, DesiredState> States = new();
 
-    /// <summary>
-    /// Recognizes <c>Value</c> / <c>MinValue</c> / <c>MaxValue</c> (case-insensitive); other names return false.
-    /// </summary>
+    /// <summary>Recognizes the three range property names case-insensitively.</summary>
     public static bool TryParseProperty(string? targetProperty, out RangeBindingProperty property)
     {
         if (targetProperty?.Equals("MinValue", StringComparison.OrdinalIgnoreCase) == true)
@@ -72,7 +55,7 @@ public static class GodotRangeBinding
         Apply(range, state);
     }
 
-    /// <summary>Reads the current displayed value of the control (for two-way binding, reads the real-time value from the user/engine side, not the uncommitted desired cache).</summary>
+    /// <summary>Reads the control's current displayed value.</summary>
     public static double GetProperty(global::Godot.Range range, RangeBindingProperty property)
     {
         ArgumentNullException.ThrowIfNull(range);
@@ -84,11 +67,6 @@ public static class GodotRangeBinding
         };
     }
 
-    /// <summary>
-    /// Writes back to the control by bound slots: Min → Max → Value.
-    /// Only writes slots that were previously written via <see cref="SetProperty"/>; does not write Value if it was not bound
-    /// (even if Resolve computes a clamped current value due to boundary changes).
-    /// </summary>
     private static void Apply(global::Godot.Range range, DesiredState state)
     {
         var result = RangeWriteResolver.Resolve(

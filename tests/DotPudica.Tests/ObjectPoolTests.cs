@@ -55,12 +55,28 @@ public class ObjectPoolTests
         Assert.Equal(1, factory.DestroyedCount);
     }
 
+    [Fact]
+    public void Release_DropsIdleInstancesWithoutDestroy()
+    {
+        var factory = new TrackingFactory();
+        var pool = new ObjectPool<PooledItem>(factory, initialSize: 2, maxSize: 2);
+
+        pool.Release();
+
+        Assert.Equal(2, factory.ReleasedCount);
+        Assert.Equal(0, factory.DestroyedCount);
+
+        _ = pool.Allocate();
+        Assert.Equal(3, factory.CreatedCount);
+    }
+
     private sealed class PooledItem;
 
     private sealed class TrackingFactory : IObjectFactory<PooledItem>
     {
         public int CreatedCount { get; private set; }
         public int DestroyedCount { get; private set; }
+        public int ReleasedCount { get; private set; }
         public int ResetCount { get; private set; }
         public bool ValidateResult { get; set; } = true;
 
@@ -75,5 +91,7 @@ public class ObjectPoolTests
         public bool Validate(PooledItem obj) => ValidateResult;
 
         public void Destroy(PooledItem obj) => DestroyedCount++;
+
+        public void Release(PooledItem obj) => ReleasedCount++;
     }
 }

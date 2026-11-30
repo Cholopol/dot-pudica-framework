@@ -28,7 +28,7 @@ public class SceneScopeTests
     }
 
     [Fact]
-    public void ViewModelFactory_CreatesInjectedViewModel()
+    public void ScopeServices_CreatesInjectedViewModel()
     {
         var root = new ServiceCollection()
             .AddSingleton<IMatchClock, FixedMatchClock>()
@@ -36,7 +36,7 @@ public class SceneScopeTests
             .BuildServiceProvider();
 
         using var scope = SceneScope.Create(root);
-        var vm = scope.ViewModels.Create<InjectedMatchViewModel>();
+        var vm = scope.Services.GetRequiredService<InjectedMatchViewModel>();
         Assert.Equal("tick", vm.Label);
     }
 

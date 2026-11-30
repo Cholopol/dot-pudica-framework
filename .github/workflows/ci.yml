@@ -46,6 +46,5 @@ jobs:
           set -e
           grep -q 'Godot.NET.Sdk/4.7.1' DotPudicaFramework.csproj
           grep -qE '^version="' addons/dot-pudica/plugin.cfg
-          test -f VERSION
           test -f tests/DotPudica.Integration/IntegrationTestRunner.tscn
         shell: bash

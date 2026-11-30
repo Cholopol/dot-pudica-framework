@@ -2,13 +2,13 @@ using DotPudica.Core.ViewModels;
 using System.Threading;
 using DotPudica.Core.Binding;
 using DotPudica.Core.Threading;
+using DotPudica.Godot;
 using DotPudica.Godot.Views;
 using Godot;
 using Microsoft.Extensions.DependencyInjection;
 using Samples.Showcase.Shared.Models;
 using Samples.Showcase.Shared.Probes;
 using Samples.Showcase.Shared.Services;
-using AppContext = DotPudica.Godot.AppContext;
 using Environment = System.Environment;
 
 namespace Samples.Showcase.Gallery.ThreadingLab;
@@ -294,7 +294,7 @@ public partial class ThreadingLabPage : ShowcasePageWindow
         try
         {
             _probeF.Reset();
-            var matchService = AppContext.Current.Services.GetRequiredService<IShowcaseMatchService>();
+            var matchService = this.GetServices().GetRequiredService<IShowcaseMatchService>();
             const int iterations = 20;
             var activeCts = 0;
             var tasks = new List<Task>(iterations);
@@ -386,7 +386,7 @@ public partial class ThreadingLabPage : ShowcasePageWindow
             _probeG.RecordLifecycle(lifecycleEx);
 
             // Background thread directly mutates the shared ObservableCollection: the framework has no thread guard, recorded as a known gap.
-            var inventory = AppContext.Current.Services.GetRequiredService<IInventoryService>();
+            var inventory = this.GetServices().GetRequiredService<IInventoryService>();
             var before = inventory.Items.Count;
             Exception? collectionEx = null;
             await Task.Run(() =>
