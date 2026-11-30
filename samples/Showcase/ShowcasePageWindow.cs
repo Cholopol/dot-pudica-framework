@@ -1,6 +1,7 @@
+using DotPudica.Godot;
 using DotPudica.Godot.Views;
 using Godot;
-using AppContext = DotPudica.Godot.AppContext;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Samples.Showcase;
 
@@ -35,13 +36,13 @@ public abstract partial class ShowcasePageWindow : GodotWindow
         base.OnShow();
     }
 
-    protected static GodotWindowManager RequireWindowManager()
-        => AppContext.Current.WindowManager;
+    protected GodotWindowManager RequireWindowManager()
+        => (GodotWindowManager)this.GetServices().GetRequiredService<IWindowManager>();
 
     /// <summary>Attach to ContentHost first, then Show, to avoid Reparent removing from the tree.</summary>
     protected static void ShowFullPage(GodotWindow page)
     {
         ShowcaseLayout.PrepareFullPage(page);
-        RequireWindowManager().Show(page);
+        ((GodotWindowManager)page.GetServices().GetRequiredService<IWindowManager>()).Show(page);
     }
 }

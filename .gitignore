@@ -22,7 +22,6 @@
 !/LICENSE
 !/README.md
 !/README_CN.md
-!/VERSION
 !/project.godot
 
 # Ignore build/editor noise inside allowed trees

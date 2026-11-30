@@ -15,5 +15,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DotPudica.Godot" />
+    <InternalsVisibleTo Include="DotPudica.Tests" />
   </ItemGroup>
 </Project>

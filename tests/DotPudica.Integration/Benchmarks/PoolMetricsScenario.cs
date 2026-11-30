@@ -76,16 +76,8 @@ public sealed class PoolMetricsScenario : IBenchmarkScenario
         AppContext? app = null;
         try
         {
-            try
-            {
-                _ = AppContext.Current;
-            }
-            catch (InvalidOperationException)
-            {
-                app = new AppContext().Initialize(null, wm);
-            }
-
-            var manager = app?.WindowManager ?? wm;
+            app = new AppContext().Initialize(null, wm);
+            var manager = app.WindowManager;
             manager.ConfigurePool<PooledWindow>(maxSize: 4);
 
             var created = 0;

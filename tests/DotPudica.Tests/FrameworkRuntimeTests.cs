@@ -2,8 +2,6 @@ using CommunityToolkit.Mvvm.Messaging;
 using DotPudica.Core.Logging;
 using DotPudica.Core.Messaging;
 using DotPudica.Core.Runtime;
-using DotPudica.Core.Services;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace DotPudica.Tests;
 
@@ -12,31 +10,6 @@ public class FrameworkRuntimeTests
 {
     public FrameworkRuntimeTests()
     {
-        FrameworkRuntime.Reset();
-    }
-
-    [Fact]
-    public void ServiceLocator_Configure_AfterReset_Succeeds()
-    {
-        var first = ServiceLocator.Configure(services => services.AddSingleton<Marker>());
-        Assert.NotNull(ServiceLocator.Get<Marker>());
-
-        ServiceLocator.Reset();
-        first.Dispose(); // already disposed by Reset; should be safe
-
-        var second = ServiceLocator.Configure(services => services.AddSingleton<Marker>());
-        Assert.NotNull(ServiceLocator.Get<Marker>());
-        Assert.NotSame(first, second);
-
-        FrameworkRuntime.Reset();
-    }
-
-    [Fact]
-    public void ServiceLocator_Configure_TwiceWithoutReset_Throws()
-    {
-        ServiceLocator.Configure(services => services.AddSingleton<Marker>());
-        Assert.Throws<InvalidOperationException>(() =>
-            ServiceLocator.Configure(services => services.AddSingleton<Marker>()));
         FrameworkRuntime.Reset();
     }
 
@@ -68,16 +41,6 @@ public class FrameworkRuntimeTests
         StrongReferenceMessenger.Default.Send(new TestMessage());
         Assert.Equal(1, received);
     }
-
-    [Fact]
-    public void FrameworkRuntime_Reset_ClearsServiceLocator()
-    {
-        ServiceLocator.Configure(services => services.AddSingleton<Marker>());
-        FrameworkRuntime.Reset();
-        Assert.Throws<InvalidOperationException>(() => ServiceLocator.Get<Marker>());
-    }
-
-    private sealed class Marker;
 
     private sealed class TestMessage;
 

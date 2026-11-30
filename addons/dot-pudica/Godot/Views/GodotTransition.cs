@@ -64,7 +64,7 @@ public class GodotTransition : ITransition
         _tcs = null;
     }
 
-    /// <summary>Abort the running tween (if any), snap to the fade target, and invoke completion callbacks.</summary>
+    /// <summary>Completes the running tween immediately with its callbacks.</summary>
     public void ForceComplete()
     {
         KillTween();

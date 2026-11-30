@@ -26,7 +26,7 @@ public sealed class InteractionRequest<T>
 
     public void Raise(T context) => Raise(context, null);
 
-    /// <summary>View should invoke <see cref="InteractionEventArgs{T}.Callback"/> after completion so the <paramref name="callback"/> closing over <paramref name="context"/> runs.</summary>
+    /// <summary>Raises the request with a completion callback the View must invoke.</summary>
     public void Raise(T context, Action<T>? callback)
     {
         var handler = Raised;

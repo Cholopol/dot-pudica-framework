@@ -3,6 +3,7 @@ using DotPudica.Core.Composition;
 using DotPudica.Godot;
 using DotPudica.Godot.Views;
 using Godot;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Samples.Showcase.Gallery.ScopesAndDi;
 
@@ -48,7 +49,7 @@ public partial class ScopesAndDiPage : ShowcasePageWindow
         _contextHost = new SceneContextHost { Name = "DemoSceneContextHost" };
         AddChild(_contextHost);
 
-        _vm = _contextHost.Scope.ViewModels.Create<InjectedDemoViewModel>();
+        _vm = _contextHost.Services.GetRequiredService<InjectedDemoViewModel>();
         var userName = _vm.ProfileService.CurrentUserName ?? "(anonymous)";
         _vm.Greeting = $"Hello from scope · user={userName}";
 

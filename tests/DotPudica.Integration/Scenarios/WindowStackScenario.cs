@@ -17,16 +17,8 @@ public sealed partial class WindowStackScenario : IIntegrationScenario
         AppContext? app = null;
         try
         {
-            try
-            {
-                _ = AppContext.Current;
-            }
-            catch (InvalidOperationException)
-            {
-                app = new AppContext().Initialize(null, wm);
-            }
-
-            var manager = app?.WindowManager ?? wm;
+            app = new AppContext().Initialize(null, wm);
+            var manager = app.WindowManager;
 
             var full1 = new TestWindow("full-1", WindowType.Full);
             var full2 = new TestWindow("full-2", WindowType.Full);

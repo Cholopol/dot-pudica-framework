@@ -36,6 +36,6 @@ public static class ConverterRegistry
         return false;
     }
 
-    /// <summary>Clear the cache (tests / ALC Reset).</summary>
+    /// <summary>Clears the converter instance cache.</summary>
     public static void Clear() => _cache.Clear();
 }

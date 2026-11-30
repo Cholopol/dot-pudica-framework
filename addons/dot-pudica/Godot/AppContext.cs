@@ -20,7 +20,7 @@ public sealed class AppContext : IDisposable
     public GodotWindowManager WindowManager => _windowManager
         ?? throw new InvalidOperationException("WindowManager is not configured, please set windowManagerNode in Initialize");
 
-    /// <summary>Initialize framework: configure logging, IoC container, window manager.</summary>
+    /// <summary>Initializes logging, services, and the window manager.</summary>
     public AppContext Initialize(
         Action<IServiceCollection>? configureServices = null,
         GodotWindowManager? windowManagerNode = null)

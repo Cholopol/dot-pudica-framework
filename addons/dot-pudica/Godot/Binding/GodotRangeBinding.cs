@@ -7,7 +7,7 @@ public static class GodotRangeBinding
 {
     private static readonly ConditionalWeakTable<global::Godot.Range, DesiredState> States = new();
 
-    /// <summary>Recognizes <c>Value</c> / <c>MinValue</c> / <c>MaxValue</c> (case-insensitive); other names return false.</summary>
+    /// <summary>Recognizes the three range property names case-insensitively.</summary>
     public static bool TryParseProperty(string? targetProperty, out RangeBindingProperty property)
     {
         if (targetProperty?.Equals("MinValue", StringComparison.OrdinalIgnoreCase) == true)
@@ -55,7 +55,7 @@ public static class GodotRangeBinding
         Apply(range, state);
     }
 
-    /// <summary>Reads the current displayed value of the control (for two-way binding, reads the real-time value from the user/engine side, not the uncommitted desired cache).</summary>
+    /// <summary>Reads the control's current displayed value.</summary>
     public static double GetProperty(global::Godot.Range range, RangeBindingProperty property)
     {
         ArgumentNullException.ThrowIfNull(range);

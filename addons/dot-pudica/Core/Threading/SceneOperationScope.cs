@@ -14,7 +14,7 @@ public sealed class SceneOperationScope : IDisposable
         }
     }
 
-    /// <summary>Child CTS linked to the scene token; cancelling the child does not cancel the scene.</summary>
+    /// <summary>Creates a child CTS linked to the scene token.</summary>
     public CancellationTokenSource CreateLinkedTokenSource(params CancellationToken[] additionalTokens)
     {
         ThrowIfDisposed();

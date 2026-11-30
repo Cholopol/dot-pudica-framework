@@ -35,20 +35,18 @@ public class DeclarativeLifecycleGeneratorTests
         var generated = RunGenerator(source);
 
         Assert.Contains(
-            "private Sample.SampleViewModel CreateViewModel()",
+            "private Sample.SampleViewModel CreateViewModel(System.IServiceProvider __services)",
             generated);
         Assert.Contains(
-            "new Sample.SampleViewModel(__DotPudicaResolveService<Sample.IAlphaService>(), __DotPudicaResolveService<Sample.IBetaService>());",
+            "new Sample.SampleViewModel(__services.GetRequiredService<Sample.IAlphaService>(), __services.GetRequiredService<Sample.IBetaService>());",
             generated);
         Assert.Contains(
-            "private static T __DotPudicaResolveService<T>() where T : notnull",
+            "var __services = DotPudica.Godot.NodeServiceExtensions.GetServices(this);",
             generated);
-        Assert.Contains(
-            "return DotPudica.Godot.AppContext.Current.Services.GetRequiredService<T>();",
-            generated);
+        Assert.DoesNotContain("__DotPudicaResolveService", generated);
         Assert.Contains("OnViewReady();", generated);
         Assert.Contains(
-            "SetViewModel(CreateViewModel(), DotPudica.Core.ViewModels.ViewModelOwnership.Owned);",
+            "SetViewModel(CreateViewModel(__services), DotPudica.Core.ViewModels.ViewModelOwnership.Owned);",
             generated);
         Assert.Contains("OnViewModelBound();", generated);
         Assert.Contains("OnViewDisposing();", generated);
@@ -147,7 +145,7 @@ public class DeclarativeLifecycleGeneratorTests
 
         var generated = RunGenerator(source);
 
-        var injectIndex = generated.IndexOf("_profile = __DotPudicaResolveService<Sample.IProfileService>();", StringComparison.Ordinal);
+        var injectIndex = generated.IndexOf("_profile = __services.GetRequiredService<Sample.IProfileService>();", StringComparison.Ordinal);
         var readyIndex = generated.IndexOf("        OnViewReady();", StringComparison.Ordinal);
         Assert.True(injectIndex >= 0, "inject assignment should be generated");
         Assert.True(injectIndex < readyIndex, "inject must run before OnViewReady");
@@ -174,7 +172,7 @@ public class DeclarativeLifecycleGeneratorTests
         Assert.Contains(result.Diagnostics, diagnostic =>
             diagnostic.Id == "DOTPUDICA043"
             && diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain("_profile = __DotPudicaResolveService", generated);
+        Assert.DoesNotContain("_profile = __services.GetRequiredService", generated);
     }
 
     [Fact]
@@ -464,6 +462,11 @@ public class DeclarativeLifecycleGeneratorTests
                 public sealed class AppServices
                 {
                     public System.IServiceProvider Services => null!;
+                }
+
+                public static class NodeServiceExtensions
+                {
+                    public static System.IServiceProvider GetServices(this global::Godot.Node node) => null!;
                 }
             }
 

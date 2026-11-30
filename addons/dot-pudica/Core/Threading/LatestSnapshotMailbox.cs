@@ -17,7 +17,7 @@ public sealed class LatestSnapshotMailbox<T>
         }
     }
 
-    /// <summary>Take and clear the latest snapshot; false if empty.</summary>
+    /// <summary>Takes and clears the latest snapshot.</summary>
     public bool TryDrainLatest(out T? snapshot)
     {
         lock (_gate)

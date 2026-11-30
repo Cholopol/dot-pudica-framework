@@ -58,7 +58,7 @@ static func require_plugins(tag: String, required: Array) -> void:
 			push_error("%s Requires %s. Enable %s first." % [tag, str(entry[1]), path])
 
 
-## Drops a .gdignore into a pure .NET test project so Godot stops importing it and stops writing C# .uid files into it.
+## Excludes a pure .NET test project from Godot import and C# UID generation.
 static func ignore_tests_dir(tests_dir: String) -> void:
 	var absolute := ProjectSettings.globalize_path(tests_dir)
 	if not DirAccess.dir_exists_absolute(absolute):
@@ -86,7 +86,7 @@ static func ensure_setting(setting_name: String, default_value, type: int, hint:
 	})
 
 
-## `ensure_setting` for a file path: TYPE_STRING with PROPERTY_HINT_FILE and the given filter.
+## Registers a file-path project setting.
 static func ensure_path_setting(setting_name: String, default_path: String, filter: String) -> void:
 	ensure_setting(setting_name, default_path, TYPE_STRING, PROPERTY_HINT_FILE, filter)
 

@@ -30,4 +30,6 @@ public sealed class CountingNodeFactory<T> : IObjectFactory<T> where T : Node, n
         _inner.Destroy(obj);
         DestroyedCount++;
     }
+
+    public void Release(T obj) => _inner.Release(obj);
 }

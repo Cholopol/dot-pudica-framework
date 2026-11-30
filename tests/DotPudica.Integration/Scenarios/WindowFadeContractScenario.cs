@@ -20,16 +20,8 @@ public sealed partial class WindowFadeContractScenario : IIntegrationScenario
         AppContext? app = null;
         try
         {
-            try
-            {
-                _ = AppContext.Current;
-            }
-            catch (InvalidOperationException)
-            {
-                app = new AppContext().Initialize(null, wm);
-            }
-
-            var manager = app?.WindowManager ?? wm;
+            app = new AppContext().Initialize(null, wm);
+            var manager = app.WindowManager;
 
             var animated = new TestWindow("fade-animated", WindowType.Popup);
             manager.Show(animated);

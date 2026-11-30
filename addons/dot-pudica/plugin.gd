@@ -8,11 +8,12 @@ const HOST_BLOCK := """<!-- DotPudica:Begin -->
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;benchmarks/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/DotPudica.Tests/**;benchmarks/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Remove="addons/dot-pudica/**/*.cs" />
+    <Compile Remove="tests/DotPudica.Tests/**/*.cs" />
     <Compile Remove="benchmarks/**/*.cs" />
   </ItemGroup>
 

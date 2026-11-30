@@ -19,7 +19,7 @@ Preconditions:
 Valid input states:
 
 - Long-lived, cross-page services (profile, inventory, network client shared by many pages) register with `AddSingleton` — resolved from the root `IServiceHost`.
-- Short-lived scene services and ViewModels that must not leak into other scenes register with `AddTransient` and are consumed through a `SceneContextHost` scope — resolved from `host.Scope.Services` / `host.Scope.ViewModels`.
+- Short-lived scene services and ViewModels that must not leak into other scenes register with `AddTransient` and are consumed through a `SceneContextHost` scope — resolved from `host.Services`.
 - `[Inject]` target members: non-readonly field, or a property with a setter — otherwise `DOTPUDICA043`.
 - `[ViewModelFactory]` method shape: parameterless, non-static, non-void instance method returning the declared ViewModel type or a derived type — otherwise `DOTPUDICA041`.
 - A ViewModel is DI-resolvable without `[ViewModelFactory]` only when it has exactly one public constructor whose parameters are all interface types (and `AutoInitialize = true`) — otherwise `DOTPUDICA040`.
@@ -61,7 +61,7 @@ AddChild(host);
 ```
 
 Put the scene's pages in its subtree. Checkpoint: the parent host's provider is ready before this host enters the tree (`_EnterTree` calls `GetParent().GetServices()`). A nested `SceneContextHost` becomes the nearest host for its subtree. Nodes resolve services only after they have entered the tree; a pooled view re-resolves on the next `_Ready`.
-5. Create scene-scoped ViewModels through the host's scope factory:
+5. Create scene-scoped ViewModels from the host. A DI-shaped constructor on a page under the host is resolved by `GetServices()` automatically. For any other shape, use a factory:
 
 ```csharp
 [DotPudicaView(typeof(MatchViewModel))]
@@ -72,7 +72,7 @@ public partial class MatchPage : Control
     {
         var host = GetParent() as SceneContextHost
             ?? throw new InvalidOperationException("Place the page under a SceneContextHost");
-        return host.Scope.ViewModels.Create<MatchViewModel>();
+        return host.Services.GetRequiredService<MatchViewModel>();
     }
 }
 ```

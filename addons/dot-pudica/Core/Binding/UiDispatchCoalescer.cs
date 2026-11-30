@@ -19,7 +19,6 @@ internal sealed class UiDispatchCoalescer
 
         public void Stamp(long version) => Interlocked.Exchange(ref _version, version);
 
-        /// <summary>CAS: returns false if already stamped with <paramref name="version"/> (skip duplicate schedule); otherwise writes and returns true.</summary>
         public bool TryStampIfNew(long version)
         {
             while (true)
@@ -32,7 +31,6 @@ internal sealed class UiDispatchCoalescer
             }
         }
 
-        /// <summary>If not queued, set flag and invoke <paramref name="post"/>; returns whether this was the first post.</summary>
         public bool TryMarkQueued(Action post)
         {
             if (Interlocked.Exchange(ref _scheduled, 1) == 0)

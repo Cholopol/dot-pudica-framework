@@ -23,7 +23,7 @@ public interface ITransition
     ITransition DisableAnimation(bool disabled);
     Task WaitForFinish();
 
-    /// <summary>Abort a running transition and release any engine Callables (e.g. Tween callbacks).</summary>
+    /// <summary>Aborts the running transition and releases its engine callables.</summary>
     void Cancel();
 }
 
@@ -88,15 +88,15 @@ public interface IWindowManager
 
     ITransition Show(IWindow window, bool ignoreAnimation = false);
 
-    /// <summary>Forwards to <see cref="IWindow.Hide"/>; does not alter the stack.</summary>
+    /// <summary>Forwards to <see cref="IWindow.Hide"/> without altering the stack.</summary>
     ITransition Hide(IWindow window, bool ignoreAnimation = false);
 
-    /// <summary>Forwards to <see cref="IWindow.Dismiss"/>; stack removal happens via <see cref="IWindow.WindowDismissed"/> / Forget, not inside this call.</summary>
+    /// <summary>Forwards to <see cref="IWindow.Dismiss"/> without altering the stack.</summary>
     ITransition Dismiss(IWindow window, bool ignoreAnimation = false);
 
     T? Find<T>() where T : class, IWindow;
 
-    /// <summary>Dismiss matching windows (and matching queued popups).</summary>
+    /// <summary>Dismisses matching windows and queued popups.</summary>
     void Clear(Func<IWindow, bool>? predicate = null);
 
     /// <summary>Registers a per-type window pool.</summary>

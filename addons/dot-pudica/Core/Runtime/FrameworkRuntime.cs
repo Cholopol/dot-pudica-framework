@@ -15,7 +15,7 @@ public static class FrameworkRuntime
     private static Action? _hostUnloadHandlers;
     private static bool _unloadHookRegistered;
 
-    /// <summary>Extra host cleanup (e.g. Godot proxy factories).</summary>
+    /// <summary>Registers extra host cleanup for ALC unload.</summary>
     public static void RegisterHostUnloadHandler(Action handler)
     {
         ArgumentNullException.ThrowIfNull(handler);

@@ -10,10 +10,7 @@ public interface IServiceHost
 
 public static class NodeServiceExtensions
 {
-    /// <summary>
-    /// Walks this node and its parents for the nearest <see cref="IServiceHost"/>.
-    /// The node must already be in the tree.
-    /// </summary>
+    /// <summary>Returns the nearest <see cref="IServiceHost"/> provider for a node already in the tree.</summary>
     public static IServiceProvider GetServices(this Node node)
     {
         ArgumentNullException.ThrowIfNull(node);

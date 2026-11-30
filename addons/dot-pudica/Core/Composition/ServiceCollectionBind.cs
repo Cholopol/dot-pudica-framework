@@ -2,9 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
-/// <summary>
-/// Same-instance DI binds. Register the concrete type first, then bind interfaces to it.
-/// </summary>
+/// <summary>Binds interfaces to an already registered concrete singleton.</summary>
 public static class ServiceCollectionBindExtensions
 {
     /// <summary>Maps <typeparamref name="TService"/> to the already-registered <typeparamref name="TImpl"/> instance.</summary>
@@ -25,10 +23,7 @@ public static class ServiceCollectionBindExtensions
         return services;
     }
 
-    /// <summary>
-    /// Adds <typeparamref name="TImpl"/> to <c>IEnumerable&lt;TService&gt;</c>, reusing the registered instance.
-    /// Duplicate implementation types are ignored.
-    /// </summary>
+    /// <summary>Adds the registered <typeparamref name="TImpl"/> to <c>IEnumerable&lt;TService&gt;</c>.</summary>
     public static IServiceCollection TryEnumerateBind<TService, TImpl>(this IServiceCollection services)
         where TService : class
         where TImpl : class, TService

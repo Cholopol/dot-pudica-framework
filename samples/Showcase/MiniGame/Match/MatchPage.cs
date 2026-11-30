@@ -2,13 +2,13 @@
 using DotPudica.Core.Binding.Attributes;
 using DotPudica.Core.Composition;
 using DotPudica.Core.Threading;
+using DotPudica.Godot;
 using DotPudica.Godot.Views;
 using Godot;
 using Microsoft.Extensions.DependencyInjection;
 using Samples.Showcase.MiniGame.Battle;
 using Samples.Showcase.Shared.Models;
 using Samples.Showcase.Shared.Services;
-using AppContext = DotPudica.Godot.AppContext;
 
 namespace Samples.Showcase.MiniGame.Match;
 
@@ -62,7 +62,7 @@ public partial class MatchPage : ShowcasePageWindow
     [Subscribe(nameof(MatchViewModel.MatchSucceeded))]
     private void OnMatchSucceeded(ShowcaseMatchResult result)
     {
-        var inventory = AppContext.Current.Services.GetRequiredService<IInventoryService>();
+        var inventory = this.GetServices().GetRequiredService<IInventoryService>();
         var battle = new BattlePage { WindowName = "Battle" };
         battle.SetCombatStats(inventory.Stats);
         ShowFullPage(battle);

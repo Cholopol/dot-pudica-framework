@@ -108,7 +108,7 @@ public sealed class DotPudicaViewRuntime<TViewModel> : IDisposable
         _bindingContext.AddBinding(commandBinding);
     }
 
-    /// <summary><paramref name="itemCommandGetter"/> is optional: injects an ICommand into each item view (via <see cref="IItemsControlItemCommand"/>), allowing item templates to bubble user interactions up to the ViewModel.</summary>
+    /// <summary>Optionally injects an <c>ICommand</c> into each item view.</summary>
     public void BindItems<TCollection>(
         Container target,
         string itemScenePath,
@@ -146,7 +146,7 @@ public sealed class DotPudicaViewRuntime<TViewModel> : IDisposable
     private Func<ICommand?>? BuildItemCommandProvider(Func<TViewModel, ICommand>? itemCommandGetter)
         => itemCommandGetter is null ? null : () => ViewModel is { } vm ? itemCommandGetter(vm) : null;
 
-    /// <summary>Releases the view for pooling: clears bindings and releases the ViewModel lease — External drops the reference, Owned disposes the ViewModel.</summary>
+    /// <summary>Clears bindings and releases the ViewModel lease for pooling.</summary>
     public void Recycle()
     {
         VerifyUiAccess();

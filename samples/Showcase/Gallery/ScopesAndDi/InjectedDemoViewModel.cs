@@ -8,7 +8,7 @@ namespace Samples.Showcase.Gallery.ScopesAndDi;
 /// <summary>
 /// Page-specific Transient ViewModel: constructor dependencies are injected via DI, created/destroyed with the scene Scope.
 /// Must be registered in ShowcaseBootstrap with <c>services.AddTransient&lt;InjectedDemoViewModel&gt;()</c>,
-/// otherwise <c>IViewModelFactory.Create&lt;InjectedDemoViewModel&gt;()</c> will throw a resolution exception.
+/// otherwise <c>IServiceProvider.GetRequiredService&lt;InjectedDemoViewModel&gt;()</c> will throw a resolution exception.
 /// </summary>
 public partial class InjectedDemoViewModel : ViewModelBase
 {
